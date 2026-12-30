@@ -5,6 +5,7 @@ import pokdeng from './pokdeng/info.js';
 import wolf from './wolf/info.js';
 import coup from './coup/info.js';
 import rich from './rich/info.js';
+import boom from './boom/info.js';
 import { BOARDS } from './board/index.js';
 import { boardInfo } from './board/info.js';
 import { PARTY } from './party/index.js';
@@ -22,7 +23,7 @@ import { poster, savePoster } from './poster.js';
 import { voice, onVoice, syncVoice, setMic, holdMic, micOff, toggleDeaf, toggleQuiet, leaveVoice } from './voice.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
-const GAMES = { clash, pokdeng, wolf, coup, rich, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])), ...Object.fromEntries(PARTY.map(P => [P.id, partyInfo(P)])) };
+const GAMES = { clash, pokdeng, wolf, coup, boom, rich, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])), ...Object.fromEntries(PARTY.map(P => [P.id, partyInfo(P)])) };
 if (onClaude()) for (const id in GAMES) if (!rulesOf(id).codec) delete GAMES[id]; // เว็บ Claude ส่งข้อมูลได้จำกัด เล่นได้เฉพาะเกมที่ย่อข้อมูลแล้ว
 
 let room = null, lobby = null, G = clash, mode = 'classic', table = null;

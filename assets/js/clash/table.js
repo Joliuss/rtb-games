@@ -1,7 +1,7 @@
 // โต๊ะเกม: วาดสถานะจาก view และเล่นแอนิเมชันจาก event
 import { $, esc, icon, modal, closeModal } from '../ui.js';
-import { Table } from '../table.js';
-import { cover, peekable, isHidden, showSwitch } from '../peek.js';
+import { HandTable } from '../hand.js';
+import { peekable, isHidden, showSwitch } from '../peek.js';
 import { cardSVG, cardName, BACK, SUIT, PAPER } from './cards.js';
 import { fly, burst, confetti, callout, floatText, shake, center } from '../fx.js';
 import { sfx } from '../sound.js';
@@ -11,12 +11,14 @@ const HUES = Object.values(SUIT).map(s => s.hex);
 const CENTER = `<div id="orbit" aria-hidden="true"><svg viewBox="0 0 200 200"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="M100 10a90 90 0 0 1 64 27M190 100a90 90 0 0 1-27 64M100 190a90 90 0 0 1-64-27M10 100a90 90 0 0 1 27-64"/></g><g fill="currentColor"><path d="m173 46-20 1 18-20ZM154 173l-1-20 20 18ZM27 154l20-1-18 20ZM46 27l1 20-20-18Z"/></g></svg></div>
   <button id="deck" aria-label="จั่วการ์ด">${BACK}<span id="deck-n"></span></button><div id="pile"></div><div id="pending"></div><div id="colour-tag"></div>`;
 
-export class ClashTable extends Table {
+export class ClashTable extends HandTable {
   centerHTML = CENTER;
   dockHTML = `<div id="me"></div><div id="hand" role="group" aria-label="การ์ดในมือ"></div><p class="peek-tip">กดค้างที่การ์ดเพื่อแง้มดู</p>`;
-  cards = new Map();
-  picked = null;
-  follows = true;
+
+  face(c) { return cardSVG(c); }
+  label(c) { return cardName(c); }
+  order(a, b) { return ORDER[a.c] - ORDER[b.c] || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0); }
+  state({ id }) { const ok = this.v.playable.includes(id); return { ok, no: this.mine && !ok, drawn: this.v.drawnId === id }; }
 
   bind() {
     $('#deck').onclick = () => this.draw();
@@ -27,8 +29,6 @@ export class ClashTable extends Table {
 
   reset() {
     super.reset();
-    this.picked = null;
-    this.cards.clear();
     for (const id of ['hand', 'pile', 'me', 'pending']) $('#' + id).innerHTML = '';
     delete $('#me').dataset.key;
   }
@@ -39,7 +39,6 @@ export class ClashTable extends Table {
     const prev = this.v;
     const first = !prev;
     const was = this.snapshot();
-    const known = new Set(this.cards.keys());
     this.v = v;
     this.members = members;
     document.body.dataset.mode = v.mode;
@@ -53,7 +52,7 @@ export class ClashTable extends Table {
     const played = events.find(e => e.t === 'play');
     this.renderSeats();
     this.renderCenter(played);
-    this.renderHand(known, was.deck, first);
+    this.renderHand(first);
     this.renderMe(leftMs);
     this.renderTimer(leftMs);
     if (first) { this.layout(); }
@@ -70,14 +69,6 @@ export class ClashTable extends Table {
 
   onPin() { this.renderSeats(); this.renderHand(); this.renderMe(); }
   get mine() { return this.v.turn === this.v.you && this.v.phase !== 'over'; }
-
-  snapshot() {
-    const r = { deck: $('#deck').getBoundingClientRect(), cards: new Map(), seats: new Map() };
-    for (const [id, el] of this.cards) r.cards.set(id, el.getBoundingClientRect());
-    for (const [id, el] of this.seats) r.seats.set(id, el.querySelector('.av').getBoundingClientRect());
-    return r;
-  }
-  myRect() { return $('#hand').getBoundingClientRect(); }
 
   // ---------- ที่นั่ง ----------
   renderSeats() {
@@ -141,69 +132,6 @@ export class ClashTable extends Table {
   }
 
   // ---------- มือของเรา ----------
-  renderHand(known, deckRect, first) {
-    const { v, eyed } = this, box = $('#hand'), turned = !!eyed && this.handOf !== eyed.id; // คนดูเพิ่งเปลี่ยนไปดูมือคนอื่น
-    this.handOf = eyed?.id;
-    const hand = [...(eyed?.hand || v.hand)].sort((a, b) => ORDER[a.c] - ORDER[b.c] || (a.k < b.k ? -1 : a.k > b.k ? 1 : a.id - b.id));
-    const ids = new Set(hand.map(c => c.id)), can = new Set(v.playable);
-    for (const [id, el] of this.cards) if (!ids.has(id)) { el.remove(); this.cards.delete(id); }
-    const fresh = [];
-    this.handOrder = hand.map(c => c.id);
-    hand.forEach((c, i) => {
-      let el = this.cards.get(c.id);
-      if (!el) {
-        el = document.createElement('button');
-        el.className = 'card';
-        el.dataset.id = c.id;
-        el.innerHTML = `<span class="pk">${cardSVG(c)}${cover()}</span>`;
-        this.cards.set(c.id, el);
-        fresh.push(el);
-      }
-      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
-      const ok = can.has(c.id);
-      el.classList.toggle('ok', ok);
-      el.classList.toggle('no', this.mine && !ok);
-      el.classList.toggle('drawn', v.drawnId === c.id);
-      el.setAttribute('aria-label', cardName(c) + (ok ? ' ลงได้' : ''));
-    });
-    this.layoutHand();
-    // การ์ดใหม่บินจากกองจั่ว
-    if (fresh.length && !document.hidden && !turned) {
-      fresh.forEach((el, i) => {
-        const inner = el.firstChild, to = el.getBoundingClientRect(), from = $('#deck').getBoundingClientRect();
-        const dx = center(from).x - center(to).x, dy = center(from).y - center(to).y;
-        inner.animate([
-          { transform: `translate(${dx}px,${dy}px) rotateY(180deg) scale(.8)`, opacity: 0 },
-          { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 40}px) rotateY(90deg)`, opacity: 1, offset: 0.5 },
-          { transform: 'none', opacity: 1 },
-        ], { duration: 420, delay: Math.min(i * (first ? 70 : 55), 700), easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
-      });
-    }
-  }
-  layoutHand() {
-    const box = $('#hand'), n = this.handOrder?.length || 0;
-    if (!n) { box.style.setProperty('--w', '0px'); return; }
-    const W = box.clientWidth, cw = parseFloat(getComputedStyle(box).getPropertyValue('--cw')) || 80;
-    const min = this.finePointer.matches ? 24 : 34; // ช่องที่แตะได้ต่อใบ
-    const pad = 10;
-    const gap = n > 1 ? Math.max(min, Math.min(cw * 0.86, (W - cw - pad * 2) / (n - 1))) : 0;
-    const total = cw + gap * (n - 1);
-    const scroll = total > W - pad;
-    box.classList.toggle('scroll', scroll);
-    const x0 = scroll ? pad : (W - total) / 2;
-    this.handOrder.forEach((id, i) => {
-      const el = this.cards.get(id), k = n > 1 ? i / (n - 1) * 2 - 1 : 0;
-      const fan = scroll ? 0 : Math.min(1, n / 7);
-      const up = this.picked === id;
-      el.classList.toggle('picked', up);
-      el.style.zIndex = i;
-      el.style.transform = `translate(${x0 + gap * i}px,${k * k * 14 * fan}px) rotate(${k * 6 * fan}deg)`;
-    });
-    let spacer = box.querySelector('.spacer');
-    if (!spacer) { spacer = document.createElement('i'); spacer.className = 'spacer'; box.append(spacer); }
-    spacer.style.transform = `translateX(${scroll ? total + pad * 2 - 1 : 0}px)`;
-  }
-
   renderMe() {
     const { v } = this, me = v.you && this.player(v.you);
     const box = $('#me');

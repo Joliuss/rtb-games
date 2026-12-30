@@ -1,0 +1,91 @@
+/* โต๊ะแมวบึ้ม — ใช้โครงจาก table.css เพิ่มเฉพาะส่วนของเกมนี้ */
+#felt:has(#bm-odds) #center{min-height:calc(var(--c)*1.5 + 112px)}
+.bm-orbit{opacity:.3!important}
+#bm-act{position:absolute;left:50%;top:50%;translate:-50% -100%;margin-top:calc(var(--c)*-.75 - 2px);z-index:8;width:max-content;max-width:min(94vw,440px);pointer-events:none!important}
+#bm-act:empty{display:none}
+#bm-act>div{position:relative;display:flex;align-items:center;gap:.55rem;background:var(--ink);border-radius:14px;padding:.35rem .9rem .5rem .45rem;overflow:hidden;box-shadow:0 0 0 3px var(--t);animation:pop .25s var(--pop)}
+#bm-act span{flex:none;width:44px;height:44px;border-radius:10px;background:var(--t);display:grid;place-items:center}
+#bm-act span svg{width:40px;height:40px}
+#bm-act p{line-height:1.25;font-size:1.02rem}
+#bm-act p>i svg{display:inline-block;width:15px;height:15px;transform:scaleX(-1);vertical-align:-2px}
+#bm-act small{display:block;color:var(--soft);font-size:.86rem}
+#bm-act .off p{opacity:.72}
+#bm-act em{position:absolute;right:.5rem;top:50%;font:700 1.5rem/1 Mitr,sans-serif;color:#fff;background:#c93220;border-radius:8px;padding:.25rem .55rem .35rem;rotate:-9deg;translate:0 -50%;animation:slam .35s var(--pop)}
+#bm-act .off{padding-right:5.2rem}
+#bm-act .tm{position:absolute;left:0;right:0;bottom:0;margin:0;height:5px;border-radius:0}
+#bm-act .tm i{background:var(--t)}
+#bm-odds{position:absolute;left:50%;top:50%;translate:-50% 0;margin-top:calc(var(--c)*.75 + 26px);display:flex;align-items:center;gap:.4rem;background:var(--felt-3);border-radius:99px;padding:.1rem .7rem .1rem .3rem;white-space:nowrap;font-size:.95rem}
+#bm-odds:empty{display:none}
+#bm-odds svg{width:27px;height:27px;padding:2px;border-radius:50%;background:#e0603c}
+#bm-odds .pc{background:var(--jade);color:#fff;border-radius:99px;padding:0 .5rem;margin-right:-.4rem}
+#bm-odds.mid .pc{background:var(--gold);color:var(--ink)}
+#bm-odds.hi .pc{background:#c93220;animation:pulse .5s infinite alternate}
+#deck.hot{animation:bm-fear .5s infinite}
+@keyframes bm-fear{25%{transform:translateX(-1.5px) rotate(-.6deg)}75%{transform:translateX(1.5px) rotate(.6deg)}}
+#pile.none{border-radius:12%/8%;box-shadow:inset 0 0 0 3px var(--line)}
+#bm-known{position:absolute;right:calc(50% + var(--c)*1.28);top:50%;translate:0 -50%;display:grid;gap:4px;justify-items:center;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#bm-known:empty{display:none}
+#bm-known>b{order:9;font-size:.78rem;font-weight:600;color:var(--soft)}
+#bm-known div{position:relative;width:calc(var(--c)*.36);min-width:30px;max-width:44px}
+#bm-known div>i{position:absolute;left:-7px;top:-3px;z-index:2;width:17px;height:17px;border-radius:50%;background:var(--paper);color:var(--ink);font-size:.72rem;font-style:normal;font-weight:600;display:grid;place-items:center}
+body:not([data-hide]) #bm-known .bad svg{filter:drop-shadow(0 0 5px #ff5a45)}
+.seat .x2{position:absolute;left:50%;top:-9px;translate:-50%;background:#c93220;color:#fff;border-radius:7px;padding:0 .4rem;font-style:normal;font-weight:600;font-size:.8rem;line-height:1.5;white-space:nowrap;z-index:3}
+.seat .x2:empty{display:none}
+.seat.mark .av::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:4px dashed #ff6a55;animation:orbit 5s linear infinite}
+#bm-tip{min-height:1.5em;padding:0 .8rem;max-width:900px;margin:0 auto -4px;font-size:.95rem;line-height:1.35;color:var(--soft);text-align:center;text-wrap:balance;position:relative;z-index:30;pointer-events:none}
+#bm-tip b{color:var(--gold)}
+#bm-tip:empty{min-height:0}
+.acts .bm-no{font-weight:700;font-size:1.2rem;min-width:84px;min-height:44px;height:44px;padding-block:0;animation:pulse .4s infinite alternate!important}
+
+/* ฉากระเบิด */
+#bm-boom{position:absolute;left:50%;top:50%;width:min(230px,42vh,56vw);aspect-ratio:1;translate:-50% -50%;pointer-events:none!important;z-index:15}
+#bm-boom:empty{display:none}
+#bm-boom>div,#bm-boom svg{width:100%;height:100%}
+#bm-boom .tick{animation:bm-in .35s var(--pop),bm-tick .12s .35s infinite alternate}
+#bm-boom .safe{animation:bm-in .4s var(--pop)}
+#bm-boom .blast{animation:bm-blast .9s both var(--out)}
+@keyframes bm-in{from{transform:scale(.1) rotate(-50deg);opacity:0}}
+@keyframes bm-tick{from{transform:rotate(-4deg) scale(1)}to{transform:rotate(4deg) scale(1.09)}}
+@keyframes bm-blast{0%{transform:scale(.3);opacity:1}25%{transform:scale(2.1) rotate(14deg);opacity:1}100%{transform:scale(2.5) rotate(22deg);opacity:0}}
+
+/* หน้าต่างเลือก */
+.bm-who{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.bm-who button{gap:.5rem;padding:0 .8rem}
+.bm-who i{width:18px;height:18px;border-radius:50%;background:var(--h);flex:none}
+.bm-who b{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bm-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:.6rem;max-height:62vh;overflow-y:auto;padding:4px}
+.bm-pick button{border-radius:10px;transition:transform .15s var(--out)}
+.bm-pick button:hover{transform:translateY(-5px)}
+.bm-sub{margin:-.4rem 0 .9rem;color:#5d5a50}
+.bm-hide{width:86px;margin:-.4rem auto 0}
+.bm-spots{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:.5rem}
+.bm-spots button{min-height:54px;border-radius:12px;background:#f3e4bf;padding:.3rem .5rem;line-height:1.25}
+.bm-spots button:hover{background:var(--gold)}
+.bm-spots button:last-child{grid-column:1/-1}
+.bm-spots small{display:block;font-size:.8rem;color:#5d5a50}
+.bm-sort{display:flex;justify-content:center;gap:.7rem;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.bm-sort button{position:relative;flex:0 1 112px;border-radius:12px;transition:transform .15s var(--out)}
+.bm-sort button.on{transform:translateY(-10px);box-shadow:0 0 0 4px var(--gold)}
+.bm-sort button>i{position:absolute;left:-6px;top:-8px;z-index:3;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--paper);font-style:normal;font-weight:600;display:grid;place-items:center}
+.bm-foot{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:1rem}
+
+@media(max-width:859px){
+  #felt:has(#bm-odds)[data-crowd] #center{--c:clamp(70px,min(14vh,27vw),124px)}
+  #felt:has(#bm-odds)[data-crowd=m] .seat{--a:44px;width:62px}
+}
+@media(max-width:600px){#bm-tip{min-height:2.7em;display:grid;align-content:center;font-size:.9rem;margin-bottom:-10px}#bm-tip:has(b){display:block}}
+@media(max-height:700px) and (min-height:561px) and (max-width:859px){
+  #felt:has(#bm-odds)[data-crowd] #center{--c:64px;min-height:204px}
+  #bm-act{margin-top:calc(var(--c)*-.75 + 7px)}#bm-odds{margin-top:calc(var(--c)*.75 + 17px)}
+  #felt:has(#bm-odds)[data-crowd=m] .seat{--a:40px;width:60px}
+  #bm-tip{font-size:.84rem}#bm-tip~#hand{--cw:64px;height:calc(var(--cw)*1.5 + 36px)}#bm-tip~#hand .card{top:16px}
+}
+@media(max-height:560px){
+  #felt:has(#bm-odds)[data-crowd] #center{--c:56px!important;min-height:0;padding:0}
+  #felt:has(#bm-odds):not(.ring)[data-crowd=m] .seat{--a:42px}
+  #bm-act{max-width:52vw;margin-top:calc(var(--c)*-.75 + 4px)}
+  #bm-act span{width:32px;height:32px}#bm-act span svg{width:29px;height:29px}#bm-act p{font-size:.92rem}#bm-act small{font-size:.78rem}
+  #bm-odds{margin-top:calc(var(--c)*.75 + 10px);font-size:.85rem}
+  #bm-known{grid-auto-flow:column;translate:0 -50%}#bm-known>b{display:none}#bm-known div{min-width:24px;width:24px}
+  #bm-tip{margin-bottom:-12px;font-size:.88rem}
+}
