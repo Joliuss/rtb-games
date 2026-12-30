@@ -6,13 +6,14 @@ import wolf from './wolf/info.js';
 import coup from './coup/info.js';
 import { BOARDS } from './board/index.js';
 import { boardInfo } from './board/info.js';
-import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './room.js';
+import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName, MAX_MICS } from './room.js';
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
 import { onClaude, watchRooms } from './net-claude.js';
 import { isHidden, toggleHide, showSwitch } from './peek.js';
 import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
+import { voice, onVoice, syncVoice, setMic, holdMic, micOff, toggleDeaf, toggleQuiet, leaveVoice } from './voice.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
 const GAMES = { clash, pokdeng, wolf, coup, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])) };
@@ -182,6 +183,7 @@ function join(code) {
   connect(() => new GuestRoom(code, n, onMsg), `กำลังเข้าห้อง ${code}…`);
 }
 function leaveNow() {
+  leaveVoice();
   room?.leave();
   room = lobby = null;
   session.del('rtb.joined');
@@ -211,16 +213,20 @@ function onMsg(m) {
       }
       renderLobby();
       if (table?.v) { table.members = m.members; table.renderSeats(); }
+      if (!m.inGame) holdMic('');
+      syncVoice(room, m);
       askReady();
       break;
     case 'game':
       useTable();
       show('table');
       table.update(m.v, m.ev, m.left, lobby?.members);
+      holdMic(G.hush?.(m.v));
       break;
     case 'chat': useTable(); table.chat?.(m); break;
     case 'emote': table?.showEmote(m.p, m.e); break;
     case 'toast': toast(m.text); break;
+    case 'mic': micOff(m.why); break;
     case 'err': toast(m.text, true); break;
     case 'link': if (m.ok) toast('ต่อกลับเข้าห้องแล้ว'); else toast('เน็ตหลุด กำลังต่อกลับเข้าห้อง…', true); break;
     case 'bye': room = null; leaveNow(); toast(m.why, true); break;
@@ -233,7 +239,7 @@ function renderLobby() {
   const { members, host, you, opts } = lobby, isHost = room?.isHost;
   if (document.body.dataset.screen === 'lobby') document.body.dataset.mode = lobby.mode;
   $('#ticket').innerHTML = lobby.online
-    ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}${onClaude() ? 'คัดลอกลิงก์ชวน' : 'ส่งลิงก์ชวนเพื่อน'}</button>${onClaude() ? '<span class="hint">เพื่อนต้องได้รับแชร์หน้านี้ก่อน กดปุ่มแชร์ที่มุมบน</span>' : ''}`
+    ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}${onClaude() ? 'คัดลอกลิงก์ชวน' : 'ส่งลิงก์ชวนเพื่อน'}</button>${onClaude() ? '<span class="hint">เพื่อนต้องได้รับแชร์หน้านี้ก่อน กดปุ่มแชร์ที่มุมบน</span>' : '<button class="btn paper sm mic-btn" data-do="mic"></button>'}`
     : '<small>ห้องส่วนตัว</small><strong class="th">เล่นกับบอท</strong><span>เล่นคนเดียวได้แม้ไม่มีเน็ต</span>';
   $('#lobby-modes').innerHTML = modeCards(lobby.mode, !isHost);
   const seg = (k, label, list) => `<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-opt="${k}" data-val="${v}" aria-pressed="${opts[k] === v}" ${isHost ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
@@ -243,7 +249,7 @@ function renderLobby() {
   $('#bot-btns').innerHTML = isHost ? `<button class="btn paper sm" data-bots="1" ${members.length >= cap ? 'disabled' : ''}>เพิ่มบอท</button><button class="btn paper sm" data-bots="5" ${members.length >= cap ? 'disabled' : ''}>เพิ่ม 5</button>` : '';
   const ul = $('#people'), old = new Set([...ul.children].map(x => x.dataset.id));
   ul.innerHTML = members.map(m => `<li data-id="${m.id}" class="${old.has(m.id) ? '' : 'new'} ${m.online || m.bot ? '' : 'away'}">
-    <span class="who">${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<b>${esc(m.name)}</b>${m.id === you ? '<em>คุณ</em>' : ''}</span>
+    <span class="who"><i class="mic-tag">${icon('mic')}</i>${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<b>${esc(m.name)}</b>${m.id === you ? '<em>คุณ</em>' : ''}</span>
     ${m.wins ? `<small>ชนะ ${m.wins}</small>` : ''}${m.bot || m.id === host ? '' : m.ready ? `<span class="rdy" title="พร้อมแล้ว">${icon('check')}</span>` : '<small class="soft">ยังไม่พร้อม</small>'}
     ${isHost && m.id !== you ? `<button class="x" data-kick="${m.id}" aria-label="นำ ${esc(m.name)} ออก">${icon('x')}</button>` : ''}</li>`).join('');
   const min = rulesOf(G.id).min(lobby.mode, opts), few = members.length < min, bad = !few && G.block?.(lobby), slow = members.filter(m => !m.ready && m.online).length, me = members.find(m => m.id === you);
@@ -288,6 +294,10 @@ const DO = {
   ready: () => show('menu'),
   read: () => askReady(true),
   mute: () => { paintMute(toggleMute()); },
+  sound: () => (canTalk() ? soundSheet() : DO.mute()),
+  mic: () => setMic(!voice.on),
+  deaf: toggleDeaf,
+  hushall: () => room.hushMic(),
   hide: () => { const on = toggleHide(); paintHide(); toast(on ? 'คว่ำไพ่แล้ว กดค้างเพื่อแง้มดู' : 'โชว์ไพ่ตลอดทุกเกม ระวังคนข้างๆ มองจอ'); if (table?.v) table.onHide?.(); },
 };
 function paintHide() {
@@ -297,7 +307,46 @@ function paintHide() {
   document.querySelectorAll('.show-all').forEach(x => x.setAttribute('aria-checked', !on));
 }
 paintHide();
-function paintMute(m = isMuted()) { document.querySelectorAll('[data-do=mute] use').forEach(u => u.setAttribute('href', m ? '#u-mute' : '#u-sound')); }
+function paintMute(m = isMuted()) { document.querySelectorAll('.icon-btn:is([data-do=mute],[data-do=sound]) use').forEach(u => u.setAttribute('href', m ? '#u-mute' : '#u-sound')); paintVoice(); }
+
+// ---------- คุยเสียง ----------
+const canTalk = () => !!lobby?.online && !onClaude();
+const others = () => lobby.members.filter(m => m.mic && m.id !== lobby.you);
+function soundSheet() {
+  modal(`<h2>เสียงในห้อง</h2><div id="voice"></div><div class="row"><button class="btn paper" data-v="">ปิด</button></div>`, { cls: 'sound' });
+  paintVoice();
+}
+const micFace = () => (!voice.on ? ['mic-off', 'เปิดไมค์คุยกัน'] : voice.held ? ['mic-off', 'ไมค์พักอยู่'] : ['mic', 'ไมค์เปิดอยู่ แตะเพื่อปิด']);
+/** วาดสถานะไมค์ทุกจุด; quick = เปลี่ยนแค่ใครกำลังพูด */
+function paintVoice(quick) {
+  const can = canTalk(), [pic, label] = micFace(), state = !voice.on ? 'off' : voice.held ? 'held' : 'on', you = lobby?.you;
+  for (const b of document.querySelectorAll('[data-do=mic]')) {
+    b.hidden = !can;
+    b.classList.toggle('talk', state === 'on' && voice.talking(you));
+    if (quick || !can) continue;
+    b.dataset.mic = state;
+    if (b.classList.contains('icon-btn')) { b.setAttribute('aria-label', label); b.querySelector('use').setAttribute('href', '#u-' + pic); } else b.innerHTML = icon(pic) + label;
+  }
+  const list = can ? lobby.members : [], seated = document.body.dataset.screen === 'table' && table?.v ? table.seats : new Map(), loose = [];
+  for (const m of list) {
+    const now = m.mic ? (voice.talking(m.id) ? 'talk' : 'on') : '';
+    for (const el of [seated.get(m.id), $(`#people [data-id="${m.id}"]`), $(`#voice [data-id="${m.id}"]`)]) if (el && (el.dataset.mic || '') !== now) { if (now) el.dataset.mic = now; else delete el.dataset.mic; }
+    if (now === 'talk' && m.id !== you && !seated.has(m.id)) loose.push(m.name);
+  }
+  const box = $('#talkers'), text = loose.slice(0, 3).join(', ') + (loose.length > 3 ? ` +${loose.length - 3}` : '');
+  if (box.dataset.key !== text) { box.dataset.key = text; box.innerHTML = text ? icon('mic') + `<span>${esc(text)}</span>` : ''; }
+  const sheet = $('#voice');
+  if (quick || !sheet || !can) return;
+  const sw = (act, on, t) => `<button class="sw" role="switch" data-do="${act}" aria-checked="${on}"><span>${t}</span><i></i></button>`;
+  const ppl = others();
+  sheet.innerHTML = `<button class="btn ${voice.on ? 'red' : 'gold'} big" data-do="mic">${icon(voice.on ? 'mic-off' : 'mic')}${voice.on ? 'ปิดไมค์' : 'เปิดไมค์'}</button>${voice.held ? `<p class="note">${esc(voice.held)}</p>` : ''}
+    ${sw('deaf', !voice.deaf, 'ฟังเสียงเพื่อน')}${sw('mute', !isMuted(), 'เสียงเอฟเฟกต์ในเกม')}
+    <h3>เปิดไมค์อยู่ ${ppl.length ? `${ppl.length} คน` : ''}</h3>
+    ${ppl.length ? `<ul>${ppl.map(m => `<li data-id="${m.id}"><i class="mic-tag">${icon('mic')}</i><b>${esc(m.name)}</b><button class="btn paper sm" data-quiet="${m.id}">${voice.isQuiet(m.id) ? 'ฟังต่อ' : 'ไม่ฟัง'}</button>${room?.isHost ? `<button class="btn paper sm" data-hush="${m.id}">ปิดไมค์</button>` : ''}</li>`).join('')}</ul>${room?.isHost && ppl.length > 1 ? '<button class="btn paper sm" data-do="hushall">ปิดไมค์ทุกคน</button>' : ''}` : '<p class="note">ยังไม่มีเพื่อนเปิดไมค์</p>'}
+    <p class="note">เปิดพร้อมกันได้ ${MAX_MICS} คน นั่งใกล้กันให้ใส่หูฟัง เสียงจะได้ไม่ก้อง</p>`;
+  if (ppl.length || voice.on) paintVoice(true);
+}
+onVoice(paintVoice);
 paintMute();
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -309,6 +358,8 @@ document.addEventListener('click', e => {
   else if (d.cat !== undefined || d.heads !== undefined) { Object.assign(pick, d.cat !== undefined ? { cat: d.cat } : { heads: d.heads }); sfx('tap'); paintShelf(); }
   else if (d.opt) room.setOpt(d.opt, JSON.parse(d.val));
   else if (d.lobby) G.onLobby(d.lobby, lobby, room);
+  else if (d.quiet) toggleQuiet(d.quiet);
+  else if (d.hush) room.hushMic(d.hush);
   else if (d.bots) room.addBots(+d.bots);
   else if (d.kick) room.kick(d.kick);
   else if (d.join) join(d.join);

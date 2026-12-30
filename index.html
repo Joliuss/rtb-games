@@ -47,6 +47,8 @@
       <symbol id="u-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
       <symbol id="u-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4ZM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol>
       <symbol id="u-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4ZM17 9.5l5 5M22 9.5l-5 5"/></symbol>
+      <symbol id="u-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.500 6.5 0 0 0 13 0M12 18v3M8.500 21h7"/></symbol>
+      <symbol id="u-mic-off" viewBox="0 0 24 24"><path d="M15 9.5V6a3 3 0 0 0-5.700-1.300M9 9v2a3 3 0 0 0 4.800 2.400M5.5 11.5a6.500 6.5 0 0 0 11 4.700M18.300 13a6.500 6.5 0 0 0 .2-1.500M12 18v3M8.500 21h7M4 4l16 16"/></symbol>
       <symbol id="u-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 8 2.5 12 0v9c-4 2.5-8-2.5-12 0"/></symbol>
       <symbol id="u-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5v.1"/></symbol>
       <symbol id="u-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
@@ -56,9 +58,9 @@
       <symbol id="u-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="u-hide" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12ZM4 4l16 16"/></symbol>
       <symbol id="u-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 5a3.3 3.3 0 0 1 0 6.4M18 14c2.3.8 3.5 3 3.5 6"/></symbol>
-      <symbol id="u-send" viewBox="0 0 24 24"><path d="M4 12h15M13 5.500l6.500 6.500-6.500 6.500"/></symbol>
-      <symbol id="u-star" viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.8Z"/></symbol>
-      <symbol id="u-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.500 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9" /></symbol>
+      <symbol id="u-send" viewBox="0 0 24 24"><path d="M4 12h15M13 5.5l6.500 6.500-6.500 6.500"/></symbol>
+      <symbol id="u-star" viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.5 6 .8-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.8Z"/></symbol>
+      <symbol id="u-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9" /></symbol>
       <symbol id="u-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
       <symbol id="u-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.1M15 9.5v.1"/></symbol>
     </g>
@@ -121,7 +123,7 @@
 
 <!-- ล็อบบี้ -->
 <main class="screen" id="lobby">
-  <header class="brand-bar"><button class="icon-btn" data-do="leave" aria-label="ออกจากห้อง"><svg><use href="#u-back"/></svg></button><span class="logo game-logo"></span><claude-share></claude-share><button class="icon-btn" data-do="rules" aria-label="กติกา"><svg><use href="#u-help"/></svg></button></header>
+  <header class="brand-bar"><button class="icon-btn" data-do="leave" aria-label="ออกจากห้อง"><svg><use href="#u-back"/></svg></button><span class="logo game-logo"></span><claude-share></claude-share><button class="icon-btn" data-do="sound" aria-label="เสียง"><svg><use href="#u-sound"/></svg></button><button class="icon-btn" data-do="rules" aria-label="กติกา"><svg><use href="#u-help"/></svg></button></header>
   <div class="wrap lobby-grid">
     <section class="lobby-side">
       <div class="ticket" id="ticket"></div>
@@ -143,9 +145,11 @@
     <p id="status" role="status" aria-live="polite"></p>
     <button class="icon-btn" data-do="hide"><svg><use href="#u-hide"/></svg></button>
     <button class="icon-btn" data-do="rules" aria-label="กติกา"><svg><use href="#u-help"/></svg></button>
-    <button class="icon-btn" data-do="mute" aria-label="เปิดหรือปิดเสียง"><svg><use href="#u-sound"/></svg></button>
+    <button class="icon-btn" data-do="mic" hidden><svg><use href="#u-mic-off"/></svg></button>
+    <button class="icon-btn" data-do="sound" aria-label="เสียง"><svg><use href="#u-sound"/></svg></button>
   </header>
   <div id="felt">
+    <div id="talkers" aria-hidden="true"></div>
     <div id="seats"></div>
     <div id="center"></div>
     <div id="callouts" aria-hidden="true"></div>

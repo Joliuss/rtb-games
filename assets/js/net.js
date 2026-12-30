@@ -40,6 +40,8 @@ export async function hostNet(code, on) {
     conn.on('error', drop);
   });
   return {
+    peer, // ใช้ต่อสายเสียง (voice.js)
+    peerOf: cid => conns.get(cid)?.peer || null,
     send(cid, m) { const c = conns.get(cid); if (c?.open) c.send(m); },
     close(cid) { const c = conns.get(cid); conns.delete(cid); setTimeout(() => c?.close(), 300); },
     destroy() { dead = true; peer.destroy(); },
@@ -60,11 +62,12 @@ export async function joinNet(code, on) {
       opened ? on.close() : fail(err);
     };
     const t = setTimeout(() => end(Object.assign(new Error('เชื่อมต่อห้องไม่สำเร็จ ลองเปลี่ยน Wi‑Fi หรือเน็ตมือถือ'), { type: 'timeout' })), 10000);
-    peer.on('error', e => { if (!opened || e.type === 'webrtc') end(e); });
+    peer.on('error', e => { if (!opened) end(e); }); // หลังต่อห้องแล้ว สายเสียงที่พลาดต้องไม่ทำให้หลุดจากห้อง
+    peer.on('disconnected', () => { if (opened && !ended) setTimeout(() => { if (!ended && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000); });
     conn.on('open', () => {
       opened = true;
       clearTimeout(t);
-      ok({ send: m => { if (conn.open) conn.send(m); }, destroy: () => { ended = true; peer.destroy(); } });
+      ok({ peer, send: m => { if (conn.open) conn.send(m); }, destroy: () => { ended = true; peer.destroy(); } });
     });
     conn.on('data', m => on.message(m));
     conn.on('close', () => end(new Error('ห้องปิดการเชื่อมต่อ')));

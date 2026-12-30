@@ -13,6 +13,7 @@ const BOT_NAMES = ['มะม่วง', 'ข้าวตู', 'โมจิ', '
 const SAVE_KEY = 'rtb.host';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const DEAD_AFTER = 20000;
+export const MAX_MICS = 10; // แต่ละไมค์ส่งเสียงตรงไปหาทุกคนในห้อง เปิดพร้อมกันมากไปเน็ตมือถือไม่ไหว
 
 const randomString = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => ALPHABET[x % ALPHABET.length]).join('');
 export const newCode = () => randomString(5);
@@ -48,7 +49,7 @@ export class HostRoom {
     this.opts = { ...this.rules.defaults };
     if (saved) {
       Object.assign(this, saved.data);
-      for (const m of this.members) if (!m.bot && m.id !== this.meId) Object.assign(m, { online: false, cid: null });
+      for (const m of this.members) { m.mic = false; if (!m.bot && m.id !== this.meId) Object.assign(m, { online: false, cid: null }); }
     } else {
       this.code = newCode();
       this.meId = this.addMember({ name, online: true, ready: true }).id; // อ่านวิธีเล่นและกดพร้อมมาแล้วก่อนสร้างห้อง
@@ -92,6 +93,7 @@ export class HostRoom {
     if (m.t === 'act') this.act(who, m.a);
     else if (m.t === 'emote') this.emoteFrom(who, m.e);
     else if (m.t === 'ready') { if (!who.ready) { who.ready = true; this.sync(); } }
+    else if (m.t === 'mic') this.setMic(who, !!m.on);
     else if (m.t === 'leave') { this.net.close(cid); this.remove(who); }
   }
 
@@ -101,7 +103,7 @@ export class HostRoom {
     let who = this.members.find(x => x.key === key);
     if (who) {
       if (who.cid && who.cid !== cid) { this.net.send(who.cid, { t: 'bye', why: 'เปิดห้องนี้จากแท็บอื่นแล้ว' }); this.net.close(who.cid); }
-      Object.assign(who, { cid, online: true, afk: 0 });
+      Object.assign(who, { cid, online: true, afk: 0, mic: false });
     } else {
       if (this.members.length >= this.max) {
         const bot = !this.playing && this.members.findLast(x => x.bot);
@@ -128,7 +130,7 @@ export class HostRoom {
     const who = this.members.find(x => x.cid === cid);
     if (!who) return;
     who.cid = null;
-    who.online = false;
+    who.online = who.mic = false;
     if (!this.playing) {
       // ให้เวลาต่อกลับก่อนเอาออกจากล็อบบี้
       this.later(30000, () => { if (!who.online && !this.playing) this.remove(who); });
@@ -169,6 +171,10 @@ export class HostRoom {
       t: 'lobby', code: this.code, online: this.online, game: this.gameId, mode: this.mode, opts: this.opts, host: this.meId, playing: this.playing, inGame: !!this.game,
       members: this.members.map(({ id, name, bot, online, wins, ready }) => ({ id, name, bot, online, wins, ready: bot || !!ready })),
     };
+    if (this.net?.peer) this.members.forEach((m, i) => { // ที่อยู่สำหรับต่อสายเสียงถึงกัน
+      const peer = m.id === this.meId ? this.net.peer.id : m.cid && this.net.peerOf(m.cid);
+      if (peer) Object.assign(lobby.members[i], { peer, mic: !!m.mic });
+    });
     if (this.net?.shared) {
       this.on({ ...lobby, you: this.meId });
       this.net.lobby(lobby, this.members, this.game);
@@ -277,7 +283,21 @@ export class HostRoom {
     this.sync();
   }
 
+  setMic(who, on) {
+    if (!who || !!who.mic === on) return;
+    if (on && this.members.filter(m => m.mic).length >= MAX_MICS) return this.emit(who, { t: 'mic', why: `เปิดไมค์พร้อมกันได้ ${MAX_MICS} คน รอเพื่อนปิดก่อน` });
+    who.mic = on;
+    this.sync();
+  }
+  /** เจ้าของห้องปิดไมค์ให้คนอื่น; ไม่ระบุ = ทุกคนยกเว้นตัวเอง */
+  hushMic(id) {
+    const list = this.members.filter(m => m.mic && m.id !== this.meId && (!id || m.id === id));
+    for (const m of list) { m.mic = false; this.emit(m, { t: 'mic', why: 'เจ้าของห้องปิดไมค์ของคุณ กดเปิดใหม่ได้' }); }
+    if (list.length) this.sync();
+  }
+
   // ---- interface ร่วมกับ GuestRoom ----
+  mic(on) { this.setMic(this.members.find(m => m.id === this.meId), on); }
   send(a) { this.act(this.members.find(m => m.id === this.meId), a); }
   emote(e) { this.emoteFrom(this.members.find(m => m.id === this.meId), e); }
   emoteFrom(who, e) {
@@ -352,6 +372,7 @@ export class GuestRoom {
   ready() { this.net?.send({ t: 'ready' }); }
   send(a) { this.net?.send({ t: 'act', a }); }
   emote(e) { this.net?.send({ t: 'emote', e }); }
+  mic(on) { this.net?.send({ t: 'mic', on }); }
   leave(silent) {
     this.gone = true;
     clearInterval(this.beat);
