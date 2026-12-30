@@ -26,6 +26,7 @@ const fan = art => `<span class="mini">${art.map((c, i) => `<i style="--i:${i - 
 // ชั้นเกม: เลือกหมวดและจำนวนคนได้
 const CATS = { card: 'ไพ่และดวง', bluff: 'หลอกและจับโกหก', board: 'เกมกระดาน', quiz: 'ปริศนาและความจำ', tap: 'แตะและจังหวะ' };
 const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–6 คน', 3, 6], ['7', '7–12 คน', 7, 12], ['13', '13 คนขึ้นไป', 13, 30]];
+const SOON = ['แวร์วูฟ Extreme', 'Coup', 'เกมกระดาน']; // เกมที่กำลังทำ ขึ้นป้ายไว้ท้ายชั้น
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
 const gameCard = g => `<button class="game ${g.id}" data-game="${g.id}">
@@ -38,7 +39,8 @@ function paintShelf() {
   $('#cats').innerHTML = [['', 'ทุกหมวด'], ...cats.map(c => [c, CATS[c]])].map(([c, t]) => chip('cat', c, t, pick.cat === c)).join('');
   $('#heads').innerHTML = HEADS.map(h => chip('heads', h[0], h[1], pick.heads === h[0])).join('');
   const list = cats.filter(c => !pick.cat || pick.cat === c).map(c => [c, all.filter(g => g.cat === c && fits(g))]).filter(x => x[1].length);
-  $('#games').innerHTML = list.map(([c, gs]) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games">${gs.map(gameCard).join('')}</div></section>`).join('')
+  const soon = SOON.length ? `<div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div>` : '';
+  $('#games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games">${gs.map(gameCard).join('')}${i === list.length - 1 ? soon : ''}</div></section>`).join('')
     || '<p class="none">ยังไม่มีเกมในหมวดนี้สำหรับจำนวนคนที่เลือก ลองเปลี่ยนจำนวนคนดู</p>';
 }
 paintShelf();

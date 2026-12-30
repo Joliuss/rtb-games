@@ -69,7 +69,7 @@ export class HostRoom {
       if (!this.net.shared) this.beat = setInterval(() => this.heartbeat(), 5000);
     }
     this.sync();
-    if (this.game) { this.rules.schedule(this); this.pushGame([]); }
+    if (this.game) { this.pushGame([]); this.rules.schedule(this); this.rules.hello?.(this, this.members.find(m => m.id === this.meId)); }
   }
 
   save() {
@@ -113,7 +113,7 @@ export class HostRoom {
     }
     who.seen = Date.now();
     this.sync();
-    if (this.game) this.pushGame([], who);
+    if (this.game) { this.pushGame([], who); this.rules.hello?.(this, who); }
     if (this.playing) this.rules.changed(this, who.id);
   }
 
@@ -203,6 +203,7 @@ export class HostRoom {
     if (!this.game || !a || typeof a !== 'object') return;
     if (a.s !== undefined && a.s !== this.game.seq && !this.rules.anytime.has(a.type)) return;
     try {
+      if (this.rules.extra?.(this, who, a)) return;
       const mine = this.rules.waitsFor(this.game, who.id);
       this.commit(who.id, a);
       if (mine) who.afk = 0;
@@ -219,10 +220,10 @@ export class HostRoom {
     const ev = step(g);
     if (g.phase === 'over') {
       clearTimeout(this.timer);
-      const w = this.members.find(m => m.id === g.winner);
-      if (w) w.wins++;
+      for (const m of this.members) if ((g.winners || [g.winner]).includes(m.id)) m.wins++;
       this.deadline = 0;
       this.pushGame(ev);
+      this.rules.over?.(this, g);
       this.sync();
       return;
     }
@@ -235,14 +236,17 @@ export class HostRoom {
   // ---- ปุ่มของเจ้าของห้อง ----
   start() {
     this.members = this.members.filter(m => m.bot || m.online);
-    const min = this.rules.min(this.mode);
+    const min = this.rules.min(this.mode, this.opts);
     if (this.members.length < min) return this.on({ t: 'err', text: `ต้องมีผู้เล่นอย่างน้อย ${min} คน เพิ่มบอทหรือชวนเพื่อนก่อน` });
+    let game;
+    try { game = this.rules.newGame(this.members, this.mode, { ...this.opts, host: this.meId }); } catch (e) { return this.on({ t: 'err', text: e.message }); }
     for (const t of this.sideTimers) clearTimeout(t);
     this.sideTimers.clear();
     for (const m of this.members) Object.assign(m, { afk: 0, ready: true });
-    this.game = this.rules.newGame(this.members, this.mode, this.opts);
-    this.rules.schedule(this);
+    this.game = game;
     this.sync();
+    this.keys = null;
+    this.rules.schedule(this);
     this.pushGame([{ t: 'start' }]);
     this.save();
   }
@@ -254,7 +258,7 @@ export class HostRoom {
     this.members = this.members.filter(m => m.bot || m.online);
     this.sync();
   }
-  setMode(mode) { this.mode = mode; this.sync(); }
+  setMode(mode) { this.mode = mode; if (this.opts.roles) this.opts = { ...this.opts, roles: null }; this.sync(); }
   setOpt(k, v) { this.opts = { ...this.opts, [k]: v }; this.sync(); }
   addBots(n) {
     for (let i = 0; i < n && this.members.length < this.max; i++) {

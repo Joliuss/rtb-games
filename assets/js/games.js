@@ -2,7 +2,8 @@
 // เพิ่มเกมใหม่: เพิ่ม rules ที่นี่ และหน้าตาเกมใน app.js
 import clash from './clash/rules.js';
 import pokdeng from './pokdeng/rules.js';
+import wolf from './wolf/rules.js';
 
 export const MAX_PLAYERS = 30;
-export const RULES = { clash, pokdeng };
+export const RULES = { clash, pokdeng, wolf };
 export const rulesOf = id => RULES[id] || clash;

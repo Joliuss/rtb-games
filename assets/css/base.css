@@ -85,7 +85,11 @@ input::placeholder{color:#746f62;opacity:1}
 .game small{color:var(--gold);font-size:.95rem;display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .4rem;margin-top:.15rem}
 .game small svg{width:19px;height:19px}
 .game small i{font-style:normal;color:var(--soft)}
+.soon small span{white-space:nowrap}.soon small span+span::before{content:"· "}
 .game.pokdeng{background:#125038}
+.game.soon{background:none;box-shadow:inset 0 0 0 2px var(--line);cursor:default}
+.soon .mini i{animation:peekup 2.8s infinite var(--out);animation-delay:calc(var(--i)*.16s)}
+@keyframes peekup{0%,55%,100%{transform:rotate(calc(var(--i)*17deg))}22%{transform:rotate(calc(var(--i)*24deg)) translateY(-11px)}}
 .mini{position:relative;width:104px;height:104px;flex:none}
 .mini i{position:absolute;left:50%;top:50%;width:54px;margin:-41px 0 0 -27px;transform-origin:50% 110%;transform:rotate(calc(var(--i)*17deg));transition:transform .3s var(--pop)}
 @media(hover:hover){.game:not(.soon):hover,.mode:not(:disabled):hover{transform:translateY(-3px)}.game:hover .mini i,.mode:hover .mini i{transform:rotate(calc(var(--i)*25deg)) translateY(-4px)}}
