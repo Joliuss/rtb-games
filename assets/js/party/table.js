@@ -83,6 +83,7 @@ export const partyTable = P => class extends Table {
       bad: (el = box, s = 'skip') => { wobble(el); sfx(s); },
       pop: (el, text, tone) => floatText(el.getBoundingClientRect(), text, tone),
     });
+    this.fit();
     const end = setTimeout(() => { if (c.live) { this.ui.end?.(); c.live = false; } }, Math.max(0, left));
     off.push(() => { clearTimeout(end); clearTimeout(wait); });
   }
@@ -157,5 +158,12 @@ export const partyTable = P => class extends Table {
     pt.style.setProperty('--pw', w + 'px');
     pt.style.setProperty('--ph', h + 'px');
     pt.classList.toggle('flat', w > h * 1.45);
+    pt.classList.toggle('land', w > h);
+    // กันพลาด: จอขนาดแปลกที่โจทย์ยังสูงเกินพื้นที่ ย่อทั้งชุดให้พอดี
+    const box = $('#pt-box'), kids = [...box.children].filter(e => getComputedStyle(e).position !== 'absolute');
+    box.style.scale = '';
+    if (!kids.length) return;
+    const top = Math.min(...kids.map(e => e.offsetTop)), end = Math.max(...kids.map(e => e.offsetTop + e.offsetHeight)), left = Math.min(...kids.map(e => e.offsetLeft)), right = Math.max(...kids.map(e => e.offsetLeft + e.offsetWidth)), k = Math.min(1, (h - 8) / (end - top), (w - 8) / (right - left));
+    if (k < 0.99) box.style.scale = k;
   }
 };

@@ -94,7 +94,8 @@ body:is([data-cat=quiz],[data-cat=tap]) #me{min-height:66px;max-width:900px;just
 #pt-box.done .cell:not(.right,.wrong,.won){opacity:.45}
 
 /* สองวง ฝูงของ และฝูงชน */
-.pt-two{--d:max(min(calc(var(--pw)/2 - 20px),calc(var(--ph) - 20px)),min(calc(var(--pw) - 20px),calc(var(--ph)/2 - 16px)));display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-content:center;width:100%}
+.pt-two{--d:min(calc(var(--pw) - 24px),calc(var(--ph)/2 - 18px));display:flex;flex-direction:column;gap:12px;justify-content:center;align-items:center;width:100%}
+.land .pt-two{--d:min(calc(var(--pw)/2 - 26px),calc(var(--ph) - 24px),620px);flex-direction:row;gap:clamp(12px,2vw,36px)}
 .pt-disc{position:relative;width:var(--d);height:var(--d);border-radius:50%;background:var(--paper);box-shadow:0 7px 0 rgb(0 0 0/.28);flex:none}
 .pt-disc button,.pt-field i,.pt-crowd button{position:absolute;transform:translate(-50%,-50%) rotate(var(--r));aspect-ratio:1;border-radius:30%}
 .pt-disc svg,.pt-field svg,.pt-crowd svg{width:100%;height:100%;display:block}
@@ -111,7 +112,7 @@ body:is([data-cat=quiz],[data-cat=tap]) #me{min-height:66px;max-width:900px;just
 .pt-field.told .hit{opacity:1;box-shadow:0 0 0 4px #7fe0b4}
 .pt-want{display:flex;align-items:center;gap:.7rem;padding:.35rem 1.1rem .35rem 1.2rem;background:var(--paper);color:var(--ink);border-radius:14px;flex:none;font-size:1.15rem}
 .pt-want svg{width:clamp(48px,calc(var(--ph)*.12),92px);height:auto;aspect-ratio:1}
-.pt-crowd{position:relative;width:min(calc(var(--pw) - 10px),calc((var(--ph) - 110px)*1.3),860px);height:min(calc(var(--ph) - 110px),calc(var(--pw)*1.12));border-radius:20px;background:var(--felt-3);overflow:hidden;flex:none}
+.pt-crowd{--h:min(calc(var(--ph) - clamp(48px,calc(var(--ph)*.12),92px) - 74px),calc(var(--pw)*1.12),700px);position:relative;width:min(calc(var(--pw) - 10px),calc(var(--h)*1.3));height:var(--h);border-radius:20px;background:var(--felt-3);overflow:hidden;flex:none}
 .pt-crowd button.no{opacity:.25}
 .pt-crowd .sel{filter:drop-shadow(0 0 5px var(--gold))}
 .pt-crowd .right{z-index:5;box-shadow:0 0 0 5px var(--gold);background:var(--felt-2);animation:ptyes .4s 4}
