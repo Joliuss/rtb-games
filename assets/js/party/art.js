@@ -53,7 +53,7 @@ const HATS = [
 ];
 const MOUTHS = ['<path d="M38 70q12 10 24 0" fill="none" stroke="#14213a" stroke-width="5" stroke-linecap="round"/>', '<path d="M36 66h28q-2 16-14 16T36 66z"/><path d="M42 67h7v6h-7z" fill="#fff"/>', '<circle cx="50" cy="72" r="6"/>', '<path d="M38 74q12-9 24 0" fill="none" stroke="#14213a" stroke-width="5" stroke-linecap="round"/>'];
 export const CRIT = [HUES.length, EYES.length, HATS.length, MOUTHS.length];
-export const critter = ([h, e, t, m]) => `<path d="M14 94V56a36 36 0 0 1 72 0v38l-12-8-12 8-12-8-12 8-12-8z" fill="${HUES[h]}" ${o}/><g fill="${INK}">${EYES[e]}${MOUTHS[m]}</g>${HATS[t]}`;
+export const critter = ([h, e, t, m]) => `<path d="M14 94V56a36 36 0 0 1 72 0v38l-12-8-12 8-12-8-12 8-12-8z" fill="${HUES[h] || h}" ${o}/><g fill="${INK}">${EYES[e]}${MOUTHS[m]}</g>${HATS[t]}`;
 
 // ---------- ธงชาติ (วาดแบบเรียบง่ายในกรอบ 60×40) ----------
 const wide = x => (Array.isArray(x) ? x[1] : 1);
