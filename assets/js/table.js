@@ -40,6 +40,14 @@ export class Table {
     clearTimeout(this.resultT);
   }
 
+  /** ชื่อจริงใต้ชื่อในเกม จะได้รู้ว่าใครเป็นใคร */
+  real(id) { const m = this.members?.find(x => x.id === id); return m?.real && m.real !== m.name ? m.real : ''; }
+  tagReal() {
+    for (const [id, el] of this.seats) {
+      const nm = el.querySelector('.nm'), r = this.real(id);
+      if (nm && (nm.dataset.real || '') !== r) { if (r) nm.dataset.real = r; else delete nm.dataset.real; }
+    }
+  }
   name(id) { return id === this.v.you ? 'คุณ' : this.v.players.find(p => p.id === id)?.name ?? ''; }
   player(id) { return this.v.players.find(p => p.id === id); }
   myRect() { return $('#dock').getBoundingClientRect(); }

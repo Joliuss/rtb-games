@@ -88,3 +88,23 @@ test('แวร์วูฟ: กรรมการหยุดเวลา เ�
   mock.timers.reset();
   room.leave(); await flush();
 });
+
+test('แก้ชื่อในล็อบบี้: ทุกคนเห็นชื่อในเกมคู่กับชื่อจริง ชื่อไม่ซ้ำ และระหว่างเล่นแก้ไม่ได้', () => {
+  let l;
+  const room = new HostRoom('ต้น', m => { if (m.t === 'lobby') l = m; }, { game: 'clash', real: 'สมชาย' });
+  room.net = { send() {}, close() {}, destroy() {} };
+  room.receive('c', { t: 'hello', key: 'key-of-somebody', name: 'ต้น', real: 'สมหญิง' });
+  const see = () => l.members.map(m => `${m.name}/${m.real}`);
+  assert.deepEqual(see(), ['ต้น/สมชาย', 'ต้น 2/สมหญิง']);
+  room.receive('c', { t: 'name', name: '  เงาดำ\u200b ', real: 'หญิง' });
+  assert.deepEqual(see(), ['ต้น/สมชาย', 'เงาดำ/หญิง']);
+  room.receive('c', { t: 'name', name: 'ต้น', real: '' });
+  assert.deepEqual(see(), ['ต้น/สมชาย', 'ต้น 2/']);
+  room.receive('c', { t: 'name', name: '', real: 'x' });
+  room.rename('ต้น', 'ชาย');
+  assert.deepEqual(see(), ['ต้น/ชาย', 'ต้น 2/']);
+  room.start();
+  room.receive('c', { t: 'name', name: 'ใหม่', real: '' });
+  assert.equal(room.members[1].name, 'ต้น 2');
+  room.leave();
+});

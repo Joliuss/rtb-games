@@ -128,7 +128,7 @@ export async function hostNet(code, on, resume) {
   let codec = null, dead = false, says = [], sayId = Date.now(), game = null, batches = [], gameN = Date.now(), handN = 0, members = [], L = null, beat = 0;
 
   async function meet(p) {
-    const { k, n, pf } = p.presence;
+    const { k, n, r, pf } = p.presence;
     if (typeof k !== 'string' || typeof n !== 'string' || typeof pf !== 'string') return;
     let x = peers.get(p.peer);
     if (!x) {
@@ -143,7 +143,7 @@ export async function hostNet(code, on, resume) {
       });
       try { await x.ok; } catch { x.bad = true; return; }
       if (dead || peers.get(p.peer) !== x) return;
-      on.message(p.peer, { t: 'hello', key: k, name: n });
+      on.message(p.peer, { t: 'hello', key: k, name: n, real: r });
     } else if (x.bad) return;
     await x.ok;
     clearTimeout(x.gone);
@@ -213,8 +213,8 @@ export async function hostNet(code, on, resume) {
       const known = new Set(list.map(m => m.id));
       L = {
         c: l.code, i: l.game, m: l.mode, o: l.opts, h: l.host, g: l.inGame ? 1 : 0, y: l.playing ? 1 : 0,
-        // ช่องสุดท้ายคือช่วงต้นของป้ายเครื่อง ให้แต่ละคนรู้ว่าตัวเองคือใคร
-        p: list.map(m => [m.id, m.name, (m.bot ? 1 : 0) + (m.online ? 2 : 0) + (m.ready ? 4 : 0), m.wins, m.cid ? m.cid.slice(0, 8) : 0]),
+        // ช่องที่ห้าคือช่วงต้นของป้ายเครื่อง ให้แต่ละคนรู้ว่าตัวเองคือใคร ช่องท้ายคือชื่อจริงถ้ามี
+        p: list.map(m => [m.id, m.name, (m.bot ? 1 : 0) + (m.online ? 2 : 0) + (m.ready ? 4 : 0), m.wins, m.cid ? m.cid.slice(0, 8) : 0, ...(m.real ? [m.real] : [])]),
         x: g ? g.players.filter(p => !known.has(p.id)).map(p => [p.id, p.name]) : [],
       };
       push();
@@ -287,7 +287,7 @@ export async function joinNet(code, on) {
       lastL = news;
       on.message({
         t: 'lobby', code: l.c, online: true, game: l.i, mode: l.m, opts: l.o, host: l.h, inGame: !!l.g, playing: !!l.y, you: mine[0],
-        members: l.p.map(([id, name, f, wins]) => ({ id, name: String(name), bot: !!(f & 1), online: !!(f & 2), ready: !!(f & 5), wins: +wins || 0 })),
+        members: l.p.map(([id, name, f, wins, , real]) => ({ id, name: String(name), real: String(real || ''), bot: !!(f & 1), online: !!(f & 2), ready: !!(f & 5), wins: +wins || 0 })),
       });
     }
     if (mine) deliver();
@@ -330,7 +330,7 @@ export async function joinNet(code, on) {
       if (m.t === 'ping') return;
       if (m.t === 'hello') {
         for (let i = 0; i < 40 && !meHere(); i++) await wait(100);
-        hello = { n: m.name, k: me.pub, pf: await seal(key, meHere()) };
+        hello = { n: m.name, ...(m.real ? { r: m.real } : {}), k: me.pub, pf: await seal(key, meHere()) };
         qn = Date.now();
       } else q = [...q, [++qn, m]].slice(-5);
       pushMe();

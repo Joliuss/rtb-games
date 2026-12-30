@@ -13,6 +13,9 @@ import { onClaude, watchRooms } from './net-claude.js';
 import { isHidden, toggleHide, showSwitch } from './peek.js';
 import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
+import { records, clearRecords, makeRecord, remember, when, tally } from './history.js';
+import { watchUpdate, reloadNow, justUpdated } from './update.js';
+import { poster, savePoster } from './poster.js';
 import { voice, onVoice, syncVoice, setMic, holdMic, micOff, toggleDeaf, toggleQuiet, leaveVoice } from './voice.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
@@ -23,6 +26,10 @@ let room = null, lobby = null, G = clash, mode = 'classic', table = null;
 const tables = {};
 const nameInput = $('#name');
 nameInput.value = local.get('rtb.name') || '';
+const realInput = $('#real'), realName = () => cleanName(realInput.value);
+realInput.value = local.get('rtb.real') || '';
+const realOf = m => (m?.real && m.real !== m.name ? m.real : '');
+const realTag = m => (realOf(m) ? `<span class="real">${esc(realOf(m))}</span>` : '');
 
 // ---------- หน้าแรก ----------
 $('#hero-cards').innerHTML = [{ c: 'g', k: '3' }, { c: 'y', k: 'skip' }, { c: 'w', k: 'wd10' }, { c: 'r', k: '8' }, { c: 'b', k: 'd2' }]
@@ -89,7 +96,9 @@ function openGame(id) {
   show('intro');
 }
 function rules() {
-  modal(`<div class="guide">${guide(G, lobby?.mode)}</div><div class="row stick"><button class="btn gold" data-v="1">เข้าใจแล้ว</button></div>`, { cls: 'wide' });
+  local.set('rtb.help.' + G.id, 9);
+  tipOff();
+  modal(`<div class="guide">${guide(G, lobby?.mode)}</div><div class="row stick">${document.body.dataset.screen === 'table' ? `<button class="btn paper" data-do="history">${icon('trophy')}ประวัติ</button>` : ''}<button class="btn gold" data-v="1">เข้าใจแล้ว</button></div>`, { cls: 'wide' });
 }
 /** คนที่เข้าห้องจากลิงก์: เห็นวิธีเล่นก่อนกดพร้อม */
 let reading = false, waved = false;
@@ -112,7 +121,8 @@ function needName() {
   return null;
 }
 nameInput.addEventListener('input', () => { $('#name-err').textContent = ''; local.set('rtb.name', nameInput.value); });
-nameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && needName()) { nameInput.blur(); enter(); } });
+realInput.addEventListener('input', () => local.set('rtb.real', realInput.value));
+for (const i of [nameInput, realInput]) i.addEventListener('keydown', e => { if (e.key === 'Enter' && needName()) { i.blur(); enter(); } });
 
 /** หลังใส่ชื่อ: ถ้ามาจากลิงก์ชวนให้เข้าห้องเลย ไม่งั้นพาไปเลือกเกม */
 function enter() {
@@ -164,23 +174,23 @@ async function connect(make, text) {
 function create() {
   const n = needName();
   if (!n) return;
-  connect(() => { return new HostRoom(n, onMsg, { game: G.id, mode }); }, 'กำลังเปิดห้อง…');
+  connect(() => { return new HostRoom(n, onMsg, { game: G.id, mode, real: realName() }); }, 'กำลังเปิดห้อง…');
 }
 async function solo() {
   const n = needName();
   if (!n) return;
-  room = new HostRoom(n, onMsg, { game: G.id, mode });
+  room = new HostRoom(n, onMsg, { game: G.id, mode, real: realName() });
   await room.open(false);
   room.addBots(G.soloBots);
 }
-function join(code) {
+function join(code, back = false) {
   code = cleanCode(code);
   waved = false;
   if (code.length !== 5) { toast('รหัสห้องมี 5 ตัว', true); return; }
   const n = needName();
   if (!n) { setURL(code); toast(`ใส่ชื่อแล้วกด Enter หรือเลือกเกมเพื่อเข้าห้อง ${code}`); return; }
   session.set('rtb.joined', code);
-  connect(() => new GuestRoom(code, n, onMsg), `กำลังเข้าห้อง ${code}…`);
+  connect(() => Object.assign(new GuestRoom(code, n, onMsg, realName()), { patient: back }), back ? 'กำลังกลับเข้าห้องเดิม…' : `กำลังเข้าห้อง ${code}…`);
 }
 function leaveNow() {
   leaveVoice();
@@ -209,18 +219,20 @@ function onMsg(m) {
       if (m.online) setURL(m.code);
       if (!m.inGame) {
         if (document.body.dataset.screen === 'table') { table.reset(); closeModal(); }
-        show('lobby');
+        if (document.body.dataset.screen !== 'lobby') { show('lobby'); setTimeout(pointHelp, 900); }
       }
       renderLobby();
-      if (table?.v) { table.members = m.members; table.renderSeats(); }
+      if (table?.v) { table.members = m.members; table.renderSeats(); table.tagReal(); }
       if (!m.inGame) holdMic('');
       syncVoice(room, m);
       askReady();
       break;
     case 'game':
       useTable();
-      show('table');
+      if (document.body.dataset.screen !== 'table') { show('table'); setTimeout(pointHelp, 1200); }
       table.update(m.v, m.ev, m.left, lobby?.members);
+      try { logGame(m.v); } catch (e) { console.error(e); } // จดประวัติพลาดต้องไม่ทำให้เกมหยุด
+      table.tagReal();
       holdMic(G.hush?.(m.v));
       break;
     case 'chat': useTable(); table.chat?.(m); break;
@@ -237,6 +249,7 @@ function onMsg(m) {
 const inviteURL = () => (onClaude() && window.RTB_SHARE_URL || location.origin + location.pathname) + '#r-' + lobby.code;
 function renderLobby() {
   const { members, host, you, opts } = lobby, isHost = room?.isHost;
+  $('#lobby').classList.toggle('guest', !isHost);
   if (document.body.dataset.screen === 'lobby') document.body.dataset.mode = lobby.mode;
   $('#ticket').innerHTML = lobby.online
     ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}${onClaude() ? 'คัดลอกลิงก์ชวน' : 'ส่งลิงก์ชวนเพื่อน'}</button>${onClaude() ? '<span class="hint">เพื่อนต้องได้รับแชร์หน้านี้ก่อน กดปุ่มแชร์ที่มุมบน</span>' : '<button class="btn paper sm mic-btn" data-do="mic"></button>'}`
@@ -248,15 +261,53 @@ function renderLobby() {
   $('#count').textContent = `${members.length}/${cap}`;
   $('#bot-btns').innerHTML = isHost ? `<button class="btn paper sm" data-bots="1" ${members.length >= cap ? 'disabled' : ''}>เพิ่มบอท</button><button class="btn paper sm" data-bots="5" ${members.length >= cap ? 'disabled' : ''}>เพิ่ม 5</button>` : '';
   const ul = $('#people'), old = new Set([...ul.children].map(x => x.dataset.id));
-  ul.innerHTML = members.map(m => `<li data-id="${m.id}" class="${old.has(m.id) ? '' : 'new'} ${m.online || m.bot ? '' : 'away'}">
-    <span class="who"><i class="mic-tag">${icon('mic')}</i>${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<b>${esc(m.name)}</b>${m.id === you ? '<em>คุณ</em>' : ''}</span>
+  ul.innerHTML = members.map(m => `<li data-id="${m.id}" class="${m.id === you ? 'self' : ''} ${old.has(m.id) ? '' : 'new'} ${m.online || m.bot ? '' : 'away'}">
+    <span class="who"><i class="mic-tag">${icon('mic')}</i>${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<span class="names"><b>${esc(m.name)}</b>${realTag(m)}</span>${m.id === you ? '<em>คุณ</em>' : ''}</span>
     ${m.wins ? `<small>ชนะ ${m.wins}</small>` : ''}${m.bot || m.id === host ? '' : m.ready ? `<span class="rdy" title="พร้อมแล้ว">${icon('check')}</span>` : '<small class="soft">ยังไม่พร้อม</small>'}
+    ${m.id === you && !lobby.inGame ? `<button class="btn ${m.real ? 'paper' : 'gold'} sm" data-do="rename">${m.real ? 'แก้ชื่อ' : 'ใส่ชื่อจริง'}</button>` : ''}
     ${isHost && m.id !== you ? `<button class="x" data-kick="${m.id}" aria-label="นำ ${esc(m.name)} ออก">${icon('x')}</button>` : ''}</li>`).join('');
   const min = rulesOf(G.id).min(lobby.mode, opts), few = members.length < min, bad = !few && G.block?.(lobby), slow = members.filter(m => !m.ready && m.online).length, me = members.find(m => m.id === you);
   $('#lobby-cta').innerHTML = isHost
     ? `<button class="btn gold big" data-do="start" ${few || bad ? 'disabled' : ''}>${few ? `รอผู้เล่นอีก ${min - members.length} คน` : bad ? 'ตัวละครยังไม่ลงตัว' : `เริ่มเกม ${Math.min(members.length, G.max)} คน`}</button>${slow && !few ? `<small>อีก ${slow} คนยังอ่านวิธีเล่นอยู่</small>` : ''}`
     : lobby.playing ? '<p>รอบนี้เริ่มไปแล้ว รอรอบถัดไป</p>'
       : me?.ready ? `<p class="ok">${icon('check')}คุณพร้อมแล้ว รอเจ้าของห้องกดเริ่มเกม</p>` : '<button class="btn gold big" data-do="read">ดูวิธีเล่นแล้วกดพร้อม</button>';
+}
+async function rename() {
+  const me = lobby?.members.find(m => m.id === lobby.you);
+  if (!me) return;
+  const done = modal(`<h2>ชื่อของคุณในห้องนี้</h2><form class="names-form"><label class="field">ชื่อในเกม (aka)<input id="ed-name" maxlength="14" autocomplete="off" value="${esc(me.name)}" enterkeyhint="next"></label>
+    <label class="field">ชื่อจริง<input id="ed-real" maxlength="14" autocomplete="off" value="${esc(me.real || '')}" placeholder="ให้เพื่อนรู้ว่าใคร" enterkeyhint="done"></label></form>
+    <p class="note">ทุกคนจะเห็นทั้งสองชื่อคู่กัน ในรายชื่อและบนโต๊ะเกม</p><div class="row"><button class="btn paper" data-v="">ยกเลิก</button><button class="btn gold" data-v="1">บันทึก</button></div>`, { cls: 'sound' });
+  const [a, r] = ['#ed-name', '#ed-real'].map(s => $(s));
+  a.form.addEventListener('submit', e => e.preventDefault());
+  a.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); r.focus(); } });
+  r.addEventListener('keydown', e => { if (e.key === 'Enter') closeModal('1'); });
+  (me.real ? a : r).focus();
+  if (!await done) return;
+  const real = cleanName(r.value), name = cleanName(a.value) || real;
+  if (!name) return toast('ใส่ชื่ออย่างน้อยหนึ่งช่อง', true);
+  nameInput.value = name; realInput.value = real;
+  local.set('rtb.name', name); local.set('rtb.real', real);
+  room?.rename(name, real);
+}
+/** ป้ายชี้ปุ่มวิธีเล่น ขึ้นตอนเข้าหน้าห้องและตอนเริ่มเกม จนกว่าจะเคยกดปุ่มของเกมนี้ หรือเห็นป้ายครบ 4 ครั้ง */
+let tipOff = () => {};
+function pointHelp() {
+  tipOff();
+  const seen = 'rtb.help.' + G.id, n = +local.get(seen) || 0, btn = $(`#${document.body.dataset.screen} .help[data-do=rules]`);
+  if (!btn || n >= 4) return;
+  if ($('#modal').open) { const w = setTimeout(pointHelp, 700); tipOff = () => { clearTimeout(w); tipOff = () => {}; }; return; } // รอหน้าต่างที่เปิดอยู่ปิดก่อน
+  local.set(seen, n + 1);
+  const el = document.createElement('button'), place = () => { const r = btn.getBoundingClientRect(); el.style.top = r.bottom + 6 + 'px'; el.style.right = Math.max(8, innerWidth - r.right - 26) + 'px'; el.style.setProperty('--tip', Math.max(14, innerWidth - r.left - r.width / 2 - parseFloat(el.style.right) - 9) + 'px'); };
+  el.className = 'help-tip'; el.dataset.do = 'rules'; el.textContent = 'ดูวิธีเล่นได้ตรงนี้';
+  place();
+  document.body.append(el);
+  btn.classList.add('pointed');
+  const tap = () => { if (Date.now() - born > 2500) tipOff(); }, born = Date.now();
+  addEventListener('resize', place);
+  addEventListener('pointerup', tap);
+  const t = setTimeout(() => tipOff(), 9000);
+  tipOff = () => { clearTimeout(t); removeEventListener('resize', place); removeEventListener('pointerup', tap); btn.classList.remove('pointed'); el.remove(); tipOff = () => {}; };
 }
 async function start() {
   const slow = lobby.members.filter(m => !m.ready && m.online);
@@ -274,22 +325,76 @@ async function invite() {
 }
 
 // ---------- จบรอบ ----------
+let last = null, live = false; // last = {v, r บันทึก, seen เวลาที่หน้าสรุปขึ้น}
+/** จดผลทันทีที่เกมจบ และเมื่อรอบใหม่เริ่มก่อนได้ดูหน้าสรุป ให้มีปุ่มกลับไปดูได้ */
+function logGame(v) {
+  if (v.phase !== 'over') {
+    const missed = last && (last.r.win ? Date.now() - (last.seen || Date.now()) < 6e4 : !last.seen || Date.now() - last.seen < 2500);
+    if (last && missed) lastPill(last.r);
+    last = null; live = true;
+    return;
+  }
+  if (last) { last.v = v; return; }
+  last = { v, r: remember(makeRecord(G, { mode: lobby?.mode, ...v }, G.result(v), lobby?.members), live) };
+  live = false;
+}
+function lastPill(r) {
+  $('.last-pill')?.remove();
+  const b = document.createElement('button');
+  b.className = 'last-pill'; b.innerHTML = `${icon('trophy')}<span>${r.win ? 'คุณชนะรอบที่แล้ว!' : 'ผลรอบที่แล้ว'} <u>ดูรูป</u></span>`;
+  b.onclick = () => { b.remove(); photo(r); };
+  document.body.append(b);
+  setTimeout(() => b.remove(), 12000);
+}
+async function drawShot(r) {
+  const box = $('#modal .shot');
+  if (!box) return null;
+  const c = await poster(r, GAMES[r.g]?.cat);
+  const img = new Image();
+  img.alt = `${r.win ? 'คุณชนะ' : 'ผู้ชนะ'} ${r.head} เกม ${r.n}`;
+  img.src = c.toDataURL('image/png');
+  if (box.isConnected) box.replaceChildren(img);
+  return c;
+}
+async function photo(r) {
+  if (!r) return;
+  const wait = modal(`<div class="shot big"></div><p class="note">กดเซฟ หรือกดค้างที่รูปก็ได้</p><div class="row stick"><button class="btn paper" data-v="">กลับ</button><button class="btn gold" id="save-shot">${icon('save')}เซฟรูป</button></div>`, { cls: 'photo' });
+  const c = drawShot(r);
+  $('#save-shot').onclick = async () => { const k = await c; if (k && await savePoster(k, r)) toast('เก็บรูปแล้ว'); };
+  await wait;
+}
+async function history(only = false) {
+  const all = records(), l = only ? all.filter(r => r.win) : all, s = tally(all);
+  const a = await modal(`<h2>ประวัติการเล่น</h2>${all.length ? `<div class="tally"><p><b>${s.played}</b>เล่น</p><p><b>${s.won}</b>ชนะ</p>${s.top ? `<p class="top"><b>${esc(s.top)}</b>ชนะบ่อยสุด</p>` : ''}</div>
+    <div class="row slim"><button class="chip" data-v="all" aria-pressed="${!only}">ทั้งหมด</button><button class="chip" data-v="won" aria-pressed="${only}">ที่คุณชนะ</button></div>
+    <ol class="log">${l.map(r => `<li><button data-v="r${all.indexOf(r)}" class="${r.win ? 'win' : ''}">${icon(r.win ? 'crown' : 'flag')}<span><b>${esc(r.n)}</b><small>${r.win ? 'คุณชนะ' + (r.head === r.rows.find(k => k[4])?.[0] ? '' : ' · ' + esc(r.head)) : esc(r.head) + (r.rows.filter(k => k[3]).length === 1 ? ' ชนะ' : '')}</small></span><time>${when(r.t)}</time></button></li>`).join('') || '<li class="none">ยังไม่มีรอบที่ชนะ รอบหน้าเอาใหม่</li>'}</ol>` : '<p>ยังไม่มีประวัติ เล่นจบสักรอบแล้วกลับมาดูได้เลย</p>'}
+    <p class="note">เก็บไว้ในเครื่องนี้เท่านั้น ล่าสุด 80 รอบ</p><div class="row stick">${all.length ? '<button class="btn paper" data-v="clear">ล้างประวัติ</button>' : ''}<button class="btn gold" data-v="">ปิด</button></div>`, { cls: 'history' });
+  if (a === 'all' || a === 'won') return history(a === 'won');
+  if (a?.[0] === 'r') { await photo(all[+a.slice(1)]); return history(only); }
+  if (a === 'clear') { if (await modal('<h2>ล้างประวัติทั้งหมด?</h2><p>ลบแล้วเอากลับมาไม่ได้</p><div class="row"><button class="btn paper" data-v="">ไม่ลบ</button><button class="btn red" data-v="1">ลบเลย</button></div>')) clearRecords(); return history(); }
+}
 async function onOver() {
   const { v } = table;
   if (!v || v.phase !== 'over') return;
+  const rec = last?.v === v ? last.r : null, iWon = !!rec?.win;
+  if (last) last.seen = Date.now();
   const wins = id => lobby?.members.find(m => m.id === id)?.wins || 0, x = G.result(v);
-  if ((v.winners || [v.winner]).includes(v.you)) table.celebrate?.();
-  const html = `<div class="win-card">${x.art}</div><h2>${x.title}</h2>
-    <ol class="rank ${x.team ? 'team' : ''}">${x.rows.map(([id, name, what, win]) => `<li class="${id === v.you ? 'you' : ''} ${win ? 'win' : ''}"><b>${esc(name)}</b><span>${what}</span><small>ชนะ ${wins(id)}</small></li>`).join('')}</ol>
-    ${room?.isHost ? '<div class="row"><button class="btn paper" data-v="lobby">กลับล็อบบี้</button><button class="btn gold" data-v="again">เล่นอีกรอบ</button></div>' : '<p>รอเจ้าของห้องเริ่มรอบใหม่</p><div class="row"><button class="btn paper" data-do="leave">ออกจากห้อง</button></div>'}`;
-  const a = await modal(html, { cls: 'result', lock: true });
+  if (iWon && last.party !== v) { last.party = v; table.celebrate?.(); }
+  const html = `${iWon ? '<div class="shot"></div><h2 class="sr">' : `<div class="win-card">${x.art}</div><h2>`}${x.title}</h2>
+    <div class="row slim"><button class="btn paper sm" data-v="photo">${icon('save')}เก็บรูปผู้ชนะ</button><button class="btn paper sm" data-v="history">${icon('trophy')}ประวัติ</button></div>
+    <ol class="rank ${x.team ? 'team' : ''}">${x.rows.map(([id, name, what, win]) => `<li class="${id === v.you ? 'you' : ''} ${win ? 'win' : ''}"><b>${esc(name)}${realTag(lobby?.members.find(m => m.id === id))}</b><span>${what}</span><small>ชนะ ${wins(id)}</small></li>`).join('')}</ol>
+    ${room?.isHost ? '<div class="row stick"><button class="btn paper" data-v="lobby">กลับล็อบบี้</button><button class="btn gold" data-v="again">เล่นอีกรอบ</button></div>' : '<div class="row stick"><p>รอเจ้าของห้องเริ่มรอบใหม่</p><button class="btn paper" data-do="leave">ออกจากห้อง</button></div>'}`;
+  const wait = modal(html, { cls: 'result', lock: true });
+  if (iWon) drawShot(rec);
+  const a = await wait;
+  if (a === 'photo' || a === 'history') { await (a === 'photo' ? photo(rec) : history()); return onOver(); } // ดูเสร็จกลับมาหน้าสรุปเดิม
   if (a === 'again') room?.start();
   else if (a === 'lobby') room?.toLobby();
 }
 
 // ---------- ปุ่มทั้งหมด ----------
 const DO = {
-  home: goHome, create, solo, leave, invite, rules, start,
+  home: goHome, create, solo, rename, history: () => history(), leave, invite, rules, start,
   intro: () => openGame(G.id),
   ready: () => show('menu'),
   read: () => askReady(true),
@@ -342,7 +447,7 @@ function paintVoice(quick) {
   sheet.innerHTML = `<button class="btn ${voice.on ? 'red' : 'gold'} big" data-do="mic">${icon(voice.on ? 'mic-off' : 'mic')}${voice.on ? 'ปิดไมค์' : 'เปิดไมค์'}</button>${voice.held ? `<p class="note">${esc(voice.held)}</p>` : ''}
     ${sw('deaf', !voice.deaf, 'ฟังเสียงเพื่อน')}${sw('mute', !isMuted(), 'เสียงเอฟเฟกต์ในเกม')}
     <h3>เปิดไมค์อยู่ ${ppl.length ? `${ppl.length} คน` : ''}</h3>
-    ${ppl.length ? `<ul>${ppl.map(m => `<li data-id="${m.id}"><i class="mic-tag">${icon('mic')}</i><b>${esc(m.name)}</b><button class="btn paper sm" data-quiet="${m.id}">${voice.isQuiet(m.id) ? 'ฟังต่อ' : 'ไม่ฟัง'}</button>${room?.isHost ? `<button class="btn paper sm" data-hush="${m.id}">ปิดไมค์</button>` : ''}</li>`).join('')}</ul>${room?.isHost && ppl.length > 1 ? '<button class="btn paper sm" data-do="hushall">ปิดไมค์ทุกคน</button>' : ''}` : '<p class="note">ยังไม่มีเพื่อนเปิดไมค์</p>'}
+    ${ppl.length ? `<ul>${ppl.map(m => `<li data-id="${m.id}"><i class="mic-tag">${icon('mic')}</i><b>${esc(m.name)}${realTag(m)}</b><button class="btn paper sm" data-quiet="${m.id}">${voice.isQuiet(m.id) ? 'ฟังต่อ' : 'ไม่ฟัง'}</button>${room?.isHost ? `<button class="btn paper sm" data-hush="${m.id}">ปิดไมค์</button>` : ''}</li>`).join('')}</ul>${room?.isHost && ppl.length > 1 ? '<button class="btn paper sm" data-do="hushall">ปิดไมค์ทุกคน</button>' : ''}` : '<p class="note">ยังไม่มีเพื่อนเปิดไมค์</p>'}
     <p class="note">เปิดพร้อมกันได้ ${MAX_MICS} คน นั่งใกล้กันให้ใส่หูฟัง เสียงจะได้ไม่ก้อง</p>`;
   if (ppl.length || voice.on) paintVoice(true);
 }
@@ -382,6 +487,7 @@ if (onClaude()) {
 
 // ---------- กลับเข้าห้องหลังรีเฟรช ----------
 (async function boot() {
+  if (justUpdated()) toast('อัปเดตเว็บเป็นรุ่นล่าสุดแล้ว');
   const saved = savedHost(), code = codeFromURL();
   if (saved && (!code || code === saved.data.code)) {
     if (!saved.online) { room = new HostRoom('', onMsg, { saved }); await room.open(false); return; }
@@ -402,7 +508,23 @@ if (onClaude()) {
     return;
   }
   if (code) {
-    if (nameInput.value && session.get('rtb.joined') === code) join(code);
+    if (nameInput.value && session.get('rtb.joined') === code) join(code, true);
     else { nameInput.focus(); toast(`เพื่อนชวนเข้าห้อง ${code} ใส่ชื่อแล้วกดเลือกเกม`); }
   }
 })();
+
+// ---------- เว็บมีรุ่นใหม่ ----------
+if (!onClaude()) watchUpdate(() => {
+  const scr = document.body.dataset.screen, box = $('#modal'), at = document.activeElement;
+  if (busy || at?.matches?.('input') && at.value) return 'wait';
+  if (scr === 'table') { // กำลังเล่นไม่แตะ รอจบรอบและได้ดูหน้าสรุปก่อน แล้วกลับมาหน้าสรุปเดิม
+    if (table?.v?.phase !== 'over' || !box.open || !box.classList.contains('result') || !last?.seen || Date.now() - last.seen < 8000) return 'wait';
+  } else if (box.open) return 'wait';
+  return voice.on ? 'ask' : 'go';
+}, () => {
+  const b = document.createElement('button');
+  b.className = 'last-pill'; b.innerHTML = '<span>เว็บมีรุ่นใหม่ <u>แตะเพื่ออัปเดต</u></span>';
+  b.onclick = reloadNow;
+  document.body.append(b);
+});
+window.RTB_READY = true;

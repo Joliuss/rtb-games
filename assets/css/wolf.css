@@ -124,10 +124,16 @@ body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#3
 #log ol{list-style:none;padding:.5rem .8rem;display:grid;gap:.35rem;min-height:100%;align-content:end}
 #log li{line-height:1.4;overflow-wrap:anywhere;justify-self:start;max-width:92%;background:var(--bub);border-radius:3px 13px 13px;padding:.25rem .75rem .35rem}
 #log li b{display:block;font-size:.85rem;color:color-mix(in srgb,var(--h) 62%,var(--ct))}
+#log li b i{font-style:normal;font-weight:400;margin-left:.4rem;opacity:.85}
 #log li em{font-style:normal;font-weight:400;color:var(--cs);margin-left:.4rem}
 #log li.me{justify-self:end;border-radius:13px 3px 13px 13px}
 #log li.sys{justify-self:center;background:none;color:var(--cs);font-size:.92rem;text-align:center;text-wrap:balance}
 #log li.mod{box-shadow:inset 0 0 0 2px var(--gold)}
+#log li.dead{background:color-mix(in srgb,var(--cs) 20%,var(--cb));box-shadow:inset 3px 0 0 var(--cs)}
+#log li.dead.me{box-shadow:inset -3px 0 0 var(--cs)}
+#log li.dead em{background:var(--cs);color:var(--cb);border-radius:6px;padding:0 .4rem;font-size:.92em}
+[data-hide] #table:not(.peeking) .mask #log li.dead span{filter:blur(7px);user-select:none;-webkit-user-select:none}
+.tabs [hidden]{display:none}
 #log li.in{animation:enter .25s var(--out)}
 .veil{display:none;position:absolute;inset:0;place-content:center;color:var(--cs);user-select:none;-webkit-user-select:none}
 [data-hide] #table:not(.peeking) .sec .veil{display:grid}

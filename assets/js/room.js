@@ -35,14 +35,14 @@ export function savedHost() {
 
 export class HostRoom {
   isHost = true;
-  members = []; // {id,key,name,bot,online,cid,wins,seen,afk,ready}
+  members = []; // {id,key,name (aka),real (ชื่อจริง),bot,online,cid,wins,seen,afk,ready}
   game = null;
   nextPid = 1;
   timer = null;
   sideTimers = new Set();
   deadline = 0;
 
-  constructor(name, on, { game = 'clash', mode, saved } = {}) {
+  constructor(name, on, { game = 'clash', mode, saved, real = '' } = {}) {
     this.on = on;
     this.gameId = saved?.data.gameId || game;
     this.mode = mode || this.rules.modes[0];
@@ -52,7 +52,7 @@ export class HostRoom {
       for (const m of this.members) { m.mic = false; if (!m.bot && m.id !== this.meId) Object.assign(m, { online: false, cid: null }); }
     } else {
       this.code = newCode();
-      this.meId = this.addMember({ name, online: true, ready: true }).id; // อ่านวิธีเล่นและกดพร้อมมาแล้วก่อนสร้างห้อง
+      this.meId = this.addMember({ name, real, online: true, ready: true }).id; // อ่านวิธีเล่นและกดพร้อมมาแล้วก่อนสร้างห้อง
     }
   }
 
@@ -70,7 +70,7 @@ export class HostRoom {
       if (!this.net.shared) this.beat = setInterval(() => this.heartbeat(), 5000);
     }
     this.sync();
-    if (this.game) { this.pushGame([]); this.rules.schedule(this); this.rules.hello?.(this, this.members.find(m => m.id === this.meId)); }
+    if (this.game) { this.pushGame([]); if (this.game.phase !== 'over') this.rules.schedule(this); this.rules.hello?.(this, this.members.find(m => m.id === this.meId)); }
   }
 
   save() {
@@ -79,7 +79,7 @@ export class HostRoom {
   }
 
   addMember(m) {
-    const x = { id: 'p' + this.nextPid++, name: 'ผู้เล่น', bot: false, online: true, cid: null, wins: 0, afk: 0, ready: false, ...m };
+    const x = { id: 'p' + this.nextPid++, name: 'ผู้เล่น', real: '', bot: false, online: true, cid: null, wins: 0, afk: 0, ready: false, ...m };
     this.members.push(x);
     return x;
   }
@@ -94,6 +94,7 @@ export class HostRoom {
     else if (m.t === 'emote') this.emoteFrom(who, m.e);
     else if (m.t === 'ready') { if (!who.ready) { who.ready = true; this.sync(); } }
     else if (m.t === 'mic') this.setMic(who, !!m.on);
+    else if (m.t === 'name') this.setName(who, m);
     else if (m.t === 'leave') { this.net.close(cid); this.remove(who); }
   }
 
@@ -110,7 +111,7 @@ export class HostRoom {
         if (!bot) { this.net.send(cid, { t: 'bye', why: `ห้องเต็มแล้ว (${this.max} คน)` }); return this.net.close(cid); }
         this.members = this.members.filter(x => x !== bot);
       }
-      who = this.addMember({ key, name: this.uniqueName(name), cid });
+      who = this.addMember({ key, name: this.uniqueName(name), real: cleanName(m.real), cid });
       if (this.game) this.toast(`${who.name} เข้าห้องแล้ว`);
     }
     who.seen = Date.now();
@@ -119,8 +120,8 @@ export class HostRoom {
     if (this.playing) this.rules.changed(this, who.id);
   }
 
-  uniqueName(name) {
-    const used = new Set(this.members.map(x => x.name));
+  uniqueName(name, me) {
+    const used = new Set(this.members.filter(x => x !== me).map(x => x.name));
     let n = name, i = 2;
     while (used.has(n)) n = `${name.slice(0, 11)} ${i++}`;
     return n;
@@ -169,7 +170,7 @@ export class HostRoom {
   sync() {
     const lobby = {
       t: 'lobby', code: this.code, online: this.online, game: this.gameId, mode: this.mode, opts: this.opts, host: this.meId, playing: this.playing, inGame: !!this.game,
-      members: this.members.map(({ id, name, bot, online, wins, ready }) => ({ id, name, bot, online, wins, ready: bot || !!ready })),
+      members: this.members.map(({ id, name, real, bot, online, wins, ready }) => ({ id, name, real: real || '', bot, online, wins, ready: bot || !!ready })),
     };
     if (this.net?.peer) this.members.forEach((m, i) => { // ที่อยู่สำหรับต่อสายเสียงถึงกัน
       const peer = m.id === this.meId ? this.net.peer.id : m.cid && this.net.peerOf(m.cid);
@@ -283,6 +284,17 @@ export class HostRoom {
     this.sync();
   }
 
+  /** แก้ชื่อในล็อบบี้: name = ชื่อในเกม (aka), real = ชื่อจริง; ระหว่างเล่นแก้ไม่ได้ เพราะทุกคนจำชื่อกันแล้ว */
+  setName(who, { name, real }) {
+    const n = cleanName(name), r = cleanName(real);
+    if (!who || !n || this.game) return;
+    const was = who.name, next = this.uniqueName(n, who);
+    if (was === next && who.real === r) return;
+    Object.assign(who, { name: next, real: r });
+    this.sync();
+    if (was !== next) this.toast(`${was} เปลี่ยนชื่อเป็น ${next}`);
+  }
+
   setMic(who, on) {
     if (!who || !!who.mic === on) return;
     if (on && this.members.filter(m => m.mic).length >= MAX_MICS) return this.emit(who, { t: 'mic', why: `เปิดไมค์พร้อมกันได้ ${MAX_MICS} คน รอเพื่อนปิดก่อน` });
@@ -298,6 +310,7 @@ export class HostRoom {
 
   // ---- interface ร่วมกับ GuestRoom ----
   mic(on) { this.setMic(this.members.find(m => m.id === this.meId), on); }
+  rename(name, real) { this.setName(this.members.find(m => m.id === this.meId), { name, real }); }
   send(a) { this.act(this.members.find(m => m.id === this.meId), a); }
   emote(e) { this.emoteFrom(this.members.find(m => m.id === this.meId), e); }
   emoteFrom(who, e) {
@@ -323,14 +336,17 @@ export class HostRoom {
 
 export class GuestRoom {
   isHost = false;
-  constructor(code, name, on) { this.code = code; this.name = name; this.on = on; }
+  constructor(code, name, on, real = '') { this.code = code; this.name = name; this.real = real; this.on = on; }
 
+  /** patient = กลับเข้าห้องเดิมหลังรีเฟรช เจ้าของห้องอาจกำลังรีเฟรชอยู่เหมือนกัน จึงรอได้นานกว่า */
+  patient = false;
   async open() {
     // สายแรกพลาดได้เป็นครั้งคราว (เน็ตมือถือ หรือเพิ่งรีเฟรช) จึงลองใหม่เองก่อนบอกว่าเข้าไม่ได้
     for (let i = 0; ; i++) {
       try { await this.connect(); break; } catch (e) {
-        if (i === 2 || this.gone || !['timeout', 'network', 'webrtc', 'disconnected', 'socket-error', 'socket-closed'].includes(e?.type)) throw e;
-        await new Promise(r => setTimeout(r, 600));
+        const away = this.patient && e?.type === 'peer-unavailable' && i < 12;
+        if (this.gone || (!away && (i >= 2 || !['timeout', 'network', 'webrtc', 'disconnected', 'socket-error', 'socket-closed'].includes(e?.type)))) throw e;
+        await new Promise(r => setTimeout(r, away ? 2000 : 600));
       }
     }
     this.beat = setInterval(() => {
@@ -351,7 +367,7 @@ export class GuestRoom {
     if (this.gone) return net.destroy();
     this.net = net;
     this.seen = Date.now();
-    net.send({ t: 'hello', key: myKey(), name: this.name });
+    net.send({ t: 'hello', key: myKey(), name: this.name, real: this.real });
   }
   async dropped() {
     if (this.gone || this.retrying) return;
@@ -373,6 +389,7 @@ export class GuestRoom {
   send(a) { this.net?.send({ t: 'act', a }); }
   emote(e) { this.net?.send({ t: 'emote', e }); }
   mic(on) { this.net?.send({ t: 'mic', on }); }
+  rename(name, real) { Object.assign(this, { name, real }); this.net?.send({ t: 'name', name, real }); }
   leave(silent) {
     this.gone = true;
     clearInterval(this.beat);

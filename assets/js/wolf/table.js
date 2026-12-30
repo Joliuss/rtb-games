@@ -83,7 +83,7 @@ export class WolfTable extends Table {
       this.picks = v.me?.pick?.to || [];
       this.star = this.heal = false;
       this.fake = false;
-      this.tab = v.phase === 'night' || v.phase === 'witch' ? 'sec' : v.me && !v.me.alive && v.phase !== 'over' ? this.tab : 'day';
+      this.tab = (v.phase === 'night' || v.phase === 'witch') && v.me?.alive ? 'sec' : 'day';
       if ($('#modal').classList.contains('role')) closeModal();
       this.renderNews(first);
     }
@@ -235,7 +235,7 @@ export class WolfTable extends Table {
     const { v } = this, me = v.me, card = $('#wf-card'), ck = me ? me.role : 'none';
     if (card.dataset.key !== ck) { card.dataset.key = ck; card.innerHTML = me ? `<span class="pk">${roleSVG(me.role)}${cover()}</span>` : `<span class="eye">${icon('eye')}</span>`; }
     const [a, x, plain] = this.duty(), who = me?.alive && v.phase !== 'over' && v.phase !== 'reveal' ? `<b>${ROLES[me.role].name}</b>` : '', b = [who, x].filter(Boolean).join(' · ');
-    const t = `<p>${a}</p>${b ? `<p class="${plain ? 'plain' : 'secret'}">${b}</p>` : ''}${me ? '<p class="peek-tip">กดค้างที่ไพ่เพื่อแง้มดู</p>' : ''}`;
+    const t = `<p>${a}</p>${b ? `<p class="${plain ? 'plain' : 'secret'}">${b}</p>` : ''}${me && !plain ? '<p class="peek-tip">กดค้างที่ไพ่เพื่อแง้มดู</p>' : ''}`;
     if ($('#wf-text').dataset.key !== t) { $('#wf-text').dataset.key = t; $('#wf-text').innerHTML = t; }
     const h = this.buttons(), box = $('#wf-acts');
     if (box.dataset.key !== h) { box.dataset.key = h; box.innerHTML = h; }
@@ -338,7 +338,8 @@ export class WolfTable extends Table {
     if (!m.all) for (const x of fresh) if (!this.isSec(x) && !x.sys && x.p !== this.v.you) { if (this.tab !== 'day') this.unread++; sfx('msg'); }
     this.renderChat();
   }
-  isSec(x) { return x.ch !== 'day' && x.ch !== 'mod'; }
+  /** คนตาย (และทุกคนตอนจบเกม) เห็นแชทคนตายรวมอยู่ในวงสนทนา คนเป็นที่คุยกับคนตายได้ยังแยกแท็บกันพลาด */
+  isSec(x) { const v = this.v, ghost = v && (v.phase === 'over' || (v.me && !v.me.alive)); return x.ch !== 'day' && x.ch !== 'mod' && !(x.ch === 'dead' && ghost); }
   speak(text) {
     const wait = Math.max(0, this.lastSay + 560 - Date.now());
     this.lastSay = Date.now() + wait;
@@ -350,16 +351,17 @@ export class WolfTable extends Table {
     if (this.tab === 'day') this.unread = 0;
     document.querySelectorAll('.tabs [role=tab]').forEach(b => { const on = b.dataset.tab === this.tab; b.setAttribute('aria-selected', on); });
     $('.tabs i').textContent = this.unread || '';
-    const ghost = me && !me.alive && v.phase !== 'over', tabs = $('[data-tab=sec]'), label = ghost ? 'คนตาย' : 'โน้ตลับ';
-    if (tabs.textContent !== label) tabs.textContent = label;
+    const ghost = me && !me.alive && v.phase !== 'over', mask = ghost && !v.opts.open;
+    $('[data-tab=sec]').hidden = ghost && !this.lines.some(x => this.isSec(x));
     $('#chat').classList.toggle('sec', sec && !(ghost && v.opts.open));
-    log.toggleAttribute('data-nopeek', !sec); // แชตสาธารณะกดค้างเพื่อเลื่อนอ่านได้ ความลับไม่โผล่
+    $('#chat').classList.toggle('mask', !!mask); // คนตายที่ยังต้องปิดความลับ: บังเฉพาะข้อความของคนตาย
+    log.toggleAttribute('data-nopeek', !sec && !mask); // แชตสาธารณะกดค้างเพื่อเลื่อนอ่านได้ ความลับไม่โผล่
     const list = this.lines.filter(x => this.isSec(x) === sec || v.isMod && !sec), key = this.tab + list.length + (list.at(-1)?.i || '') + v.phase;
     if (ol.dataset.key !== key) {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || ol.dataset.tab !== this.tab, last = +ol.dataset.last || 0;
       const TAG = { wolf: 'ฝูง', dead: 'คนตาย', note: 'โน้ต', mod: 'กรรมการ' };
       const hue = id => AV[Math.max(0, v.players.findIndex(p => p.id === id)) % AV.length];
-      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''} ${onlyEmoji(x.text) ? 'big' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${sec ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : 'ยังไม่มีใครพิมพ์'}</li>`;
+      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''} ${onlyEmoji(x.text) ? 'big' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${x.p !== v.you && this.real(x.p) ? `<i>${esc(this.real(x.p))}</i>` : ''}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${sec ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : 'ยังไม่มีใครพิมพ์'}</li>`;
       Object.assign(ol.dataset, { key, tab: this.tab, last: list.at(-1)?.i || last });
       if (stick) this.toEnd();
     }
@@ -367,7 +369,7 @@ export class WolfTable extends Table {
     i.disabled = off;
     document.querySelectorAll('#say button').forEach(b => { b.disabled = off; });
     if (off) this.emoji.close();
-    i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกับคนตาย' : night ? 'พิมพ์ข้อความลับ' : 'พิมพ์คุยกับทุกคน';
+    i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกัน เห็นเฉพาะคนตาย' : night ? 'พิมพ์ข้อความลับ' : 'พิมพ์คุยกับทุกคน';
   }
 
   // ---------- ฉากและเสียง ----------
