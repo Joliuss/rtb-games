@@ -7,13 +7,17 @@
 - รีเฟรชหรือเน็ตหลุดแล้วกลับเข้าห้องเดิมได้ ระหว่างนั้นบอทเล่นแทน
 - ลายการ์ด RTB GAMES CARD วาดเองด้วย SVG เสียงสังเคราะห์ในเบราว์เซอร์
 
-## เปิดเว็บด้วย GitHub Pages
+เล่นได้ที่ **https://joliuss.github.io/rtb-games/**
 
-1. push โค้ดขึ้น branch `main`
-2. ไปที่ **Settings → Pages → Source** เลือก **GitHub Actions**
-3. ไปที่แท็บ **Actions** แล้วกดรัน workflow อีกครั้งถ้ารอบแรกไม่ผ่านเพราะยังไม่ได้เปิด Pages
+## เว็บบน GitHub Pages
 
-ถ้าอัปโหลดไฟล์ผ่านหน้าเว็บโดยไม่มีโฟลเดอร์ `.github` ให้เลือก Source เป็น **Deploy from a branch** → `main` → `/ (root)` แทน
+เว็บเสิร์ฟจาก branch `gh-pages` ซึ่งเป็นสำเนาของ `main` อัปเดตเว็บด้วยการ push ทั้งสอง branch
+
+```bash
+git push origin main main:gh-pages
+```
+
+ถ้าเว็บยังไม่ขึ้น ไปที่ **Settings → Pages** เลือก **Deploy from a branch** → `gh-pages` → `/ (root)` แล้วกด **Save**
 
 ## รันในเครื่อง
 
