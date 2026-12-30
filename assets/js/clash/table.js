@@ -1,40 +1,35 @@
 // โต๊ะเกม: วาดสถานะจาก view และเล่นแอนิเมชันจาก event
-import { $, esc, icon, modal, closeModal, toast } from '../ui.js';
+import { $, esc, icon, modal, closeModal } from '../ui.js';
+import { Table } from '../table.js';
+import { cover, peekable, isHidden } from '../peek.js';
 import { cardSVG, cardName, BACK, SUIT, PAPER } from './cards.js';
 import { fly, burst, confetti, callout, floatText, shake, center } from '../fx.js';
 import { sfx } from '../sound.js';
 
 const ORDER = { r: 0, y: 1, g: 2, b: 3, w: 4 };
 const HUES = Object.values(SUIT).map(s => s.hex);
-export const EMOTES = ['ฮ่าๆๆ', 'โหดจัด!', 'ใจเย็นนน', 'สู้ๆ', 'แกล้งกันนี่', 'GG'];
-const AV = ['#e8432f', '#f2a916', '#149c68', '#2a68dc', '#d65a9b', '#7b5bd6', '#1f9fb5', '#c96a2b'];
+const CENTER = `<div id="orbit" aria-hidden="true"><svg viewBox="0 0 200 200"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="M100 10a90 90 0 0 1 64 27M190 100a90 90 0 0 1-27 64M100 190a90 90 0 0 1-64-27M10 100a90 90 0 0 1 27-64"/></g><g fill="currentColor"><path d="m173 46-20 1 18-20ZM154 173l-1-20 20 18ZM27 154l20-1-18 20ZM46 27l1 20-20-18Z"/></g></svg></div>
+  <button id="deck" aria-label="จั่วการ์ด">${BACK}<span id="deck-n"></span></button><div id="pile"></div><div id="pending"></div><div id="colour-tag"></div>`;
 
-// ตัวย่อชื่อ: ข้ามสระหน้าในภาษาไทย (เ แ โ ใ ไ)
-const initial = n => [...n.replace(/^[เแโใไ]+/, '')][0] || n[0] || '?';
-
-export class Table {
-  v = null;
-  seats = new Map();
+export class ClashTable extends Table {
+  centerHTML = CENTER;
+  dockHTML = '<div id="me"></div><div id="hand" role="group" aria-label="การ์ดในมือ"></div><p class="peek-tip">กดค้างที่การ์ดเพื่อแง้มดู</p>';
   cards = new Map();
   picked = null;
 
-  constructor(getRoom) {
-    this.room = getRoom;
-    $('#deck').innerHTML = BACK + '<span id="deck-n"></span>';
+  bind() {
     $('#deck').onclick = () => this.draw();
     $('#hand').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) this.tap(+b.dataset.id, e); });
     $('#me').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) this.command(b.dataset.a); });
-    this.finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-    new ResizeObserver(() => this.v && this.layout()).observe($('#felt'));
-    new ResizeObserver(() => this.v && this.layoutHand()).observe($('#dock'));
+    peekable($('#hand'), { hold: 1.05 });
   }
 
   reset() {
-    this.v = null;
+    super.reset();
     this.picked = null;
-    this.seats.clear(); this.cards.clear();
-    for (const id of ['seats', 'hand', 'pile', 'me', 'callouts', 'pending']) $('#' + id).innerHTML = '';
-    clearTimeout(this.resultT);
+    this.cards.clear();
+    for (const id of ['hand', 'pile', 'me', 'pending']) $('#' + id).innerHTML = '';
+    delete $('#me').dataset.key;
   }
 
   // ---------- ข้อมูลเข้า ----------
@@ -72,8 +67,6 @@ export class Table {
     if (v.phase === 'over' && !$('#modal').classList.contains('result')) this.resultT = setTimeout(() => this.onOver?.(), first ? 100 : 1700);
   }
 
-  name(id) { return id === this.v.you ? 'คุณ' : this.v.players.find(p => p.id === id)?.name ?? ''; }
-  player(id) { return this.v.players.find(p => p.id === id); }
   get mine() { return this.v.turn === this.v.you && this.v.phase !== 'over'; }
 
   snapshot() {
@@ -82,76 +75,25 @@ export class Table {
     for (const [id, el] of this.seats) r.seats.set(id, el.querySelector('.av').getBoundingClientRect());
     return r;
   }
-  seatRect(id) {
-    if (id === this.v.you) return $('#hand').getBoundingClientRect();
-    return this.seats.get(id)?.querySelector('.av').getBoundingClientRect();
-  }
-  smallAt(id) { // กรอบเท่าการ์ดจิ๋วกลางที่นั่ง
-    const r = this.seatRect(id);
-    if (!r) return null;
-    const c = center(r), w = id === this.v.you ? 64 : 26;
-    return { left: c.x - w / 2, top: c.y - w * 0.75, width: w, height: w * 1.5 };
-  }
+  myRect() { return $('#hand').getBoundingClientRect(); }
 
   // ---------- ที่นั่ง ----------
-  buildSeats() {
-    const { players, you } = this.v;
-    const i = Math.max(0, players.findIndex(p => p.id === you));
-    const order = you ? [...players.slice(i + 1), ...players.slice(0, i)] : players;
-    const box = $('#seats');
-    box.innerHTML = '';
-    this.seats.clear();
-    for (const p of order) {
-      const el = document.createElement('div');
-      el.className = 'seat';
-      const hue = AV[players.indexOf(p) % AV.length];
-      el.innerHTML = `<div class="av" style="--h:${hue}"><span>${esc(initial(p.name))}</span><b class="n"></b></div><div class="nm">${esc(p.name)}</div><i class="tm"><i></i></i>`;
-      box.append(el);
-      this.seats.set(p.id, el);
-    }
-  }
   renderSeats() {
     const { v } = this;
     for (const p of v.players) {
       const el = this.seats.get(p.id);
       if (!el) continue;
-      const m = this.members?.find(x => x.id === p.id);
       el.classList.toggle('on', v.turn === p.id && v.phase !== 'over');
       el.classList.toggle('out', p.out);
       el.classList.toggle('one', p.n === 1 && !p.out);
       el.classList.toggle('danger', v.mode === 'nomercy' && p.n >= 19);
-      el.classList.toggle('away', !m || (!m.bot && !m.online));
+      el.classList.toggle('away', this.isAway(p.id));
       el.querySelector('.n').textContent = p.out ? '×' : p.n;
       el.title = `${p.name} · ${p.out ? 'ตกรอบ' : p.n + ' ใบ'}`;
     }
     const on = this.seats.get(v.turn), box = $('#seats');
     if (on && box.scrollHeight > box.clientHeight + 4) box.scrollTo({ top: on.offsetTop - box.clientHeight / 2, behavior: 'smooth' });
   }
-  layout() {
-    const felt = $('#felt'), W = felt.clientWidth, H = felt.clientHeight, list = [...this.seats.values()], n = list.length;
-    const ring = W >= 860 && H >= 400;
-    felt.classList.toggle('ring', ring);
-    felt.dataset.crowd = n > 20 ? 'xl' : n > 10 ? 'l' : n > 5 ? 'm' : 's';
-    if (!ring) { for (const el of list) el.style.transform = ''; this.layoutHand(); return; }
-    // วางตามวงรีด้วยระยะห่างเท่ากันจริง (วัดความยาวเส้นโค้ง)
-    const size = n > 20 ? 58 : n > 10 ? 72 : 88;
-    const rx = Math.min(W / 2 - size * 0.7, 640), ry = H / 2 - size * 0.62;
-    const gap = n <= 3 ? 78 : n <= 8 ? 52 : 30;
-    const pts = [];
-    let len = 0, px, py;
-    for (let d = 90 + gap; d <= 450 - gap; d += 0.5) {
-      const a = d * Math.PI / 180, x = rx * Math.cos(a), y = ry * Math.sin(a);
-      if (pts.length) len += Math.hypot(x - px, y - py);
-      pts.push([x, y, len]); px = x; py = y;
-    }
-    list.forEach((el, i) => {
-      const want = n === 1 ? len / 2 : len * i / (n - 1);
-      const [x, y] = pts.find(p => p[2] >= want - 0.01) || pts.at(-1);
-      el.style.transform = `translate(${W / 2 + x}px,${H / 2 + y}px) translate(-50%,-50%)`;
-    });
-    this.layoutHand();
-  }
-
   // ---------- กลางโต๊ะ ----------
   renderCenter(played) {
     const { v } = this, pile = $('#pile'), keep = new Set();
@@ -209,7 +151,7 @@ export class Table {
         el = document.createElement('button');
         el.className = 'card';
         el.dataset.id = c.id;
-        el.innerHTML = `<span>${cardSVG(c)}</span>`;
+        el.innerHTML = `<span class="pk">${cardSVG(c)}${cover()}</span>`;
         this.cards.set(c.id, el);
         fresh.push(el);
       }
@@ -276,17 +218,11 @@ export class Table {
     box.innerHTML = `<div class="me-tag ${this.mine ? 'on' : ''}"><b>${esc(me.name)}</b><span>${me.out ? 'ตกรอบ' : `${me.n}${warn} ใบ`}</span></div><div class="acts">${b.join('')}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div><i class="tm"><i></i></i>`;
   }
   renderTimer(left) {
-    document.querySelectorAll('#table .tm i').forEach(i => i.getAnimations().forEach(a => a.cancel()));
-    const { v } = this;
-    if (!left || v.phase === 'over') return;
-    const bar = v.turn === v.you ? $('#me .tm i') : this.seats.get(v.turn)?.querySelector('.tm i');
-    const total = Math.max(left, v.turn === v.you ? v.opts.timer * 1000 : 0);
-    bar?.animate([{ transform: `scaleX(${left / total})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards' });
+    const { v } = this, mine = v.turn === v.you;
+    this.runTimer(mine ? $('#me .tm i') : this.seats.get(v.turn)?.querySelector('.tm i'), v.phase === 'over' ? 0 : left, mine ? v.opts.timer * 1000 : 0);
   }
 
   // ---------- คำสั่ง ----------
-  /** แนบเลขตาที่เห็นอยู่ เพื่อให้ host ทิ้งคำสั่งที่มาช้าหรือซ้ำ */
-  send(a) { this.room()?.send({ ...a, s: this.v.seq }); }
   async tap(id, e) {
     const { v } = this;
     if (!this.mine) return;
@@ -306,17 +242,13 @@ export class Table {
   async command(a) {
     if (a === 'draw') return this.draw();
     if (a === 'roulette') return this.askRoulette();
-    if (a === 'emote') {
-      const i = await modal(`<h2>ส่งข้อความด่วน</h2><div class="emotes">${EMOTES.map((t, k) => `<button class="btn paper" data-v="${k}">${t}</button>`).join('')}</div>`);
-      if (i != null) this.room()?.emote(+i);
-      return;
-    }
+    if (a === 'emote') return this.askEmote();
     this.send({ type: a });
   }
   askColour(title) {
     const mine = {};
     for (const c of this.v.hand) mine[c.c] = (mine[c.c] || 0) + 1;
-    return modal(`<h2>${title}</h2><div class="colours">${Object.entries(SUIT).map(([k, s]) => `<button data-v="${k}" style="--c:${s.hex}"><svg aria-hidden="true"><use href="#s-${k}"/></svg><b>${s.name}</b><small>มี ${mine[k] || 0} ใบ</small></button>`).join('')}</div>`, { cls: 'choice' });
+    return modal(`<h2>${title}</h2><div class="colours">${Object.entries(SUIT).map(([k, s]) => `<button data-v="${k}" style="--c:${s.hex}"><svg aria-hidden="true"><use href="#s-${k}"/></svg><b>${s.name}</b>${isHidden() ? '' : `<small>มี ${mine[k] || 0} ใบ</small>`}</button>`).join('')}</div>`, { cls: 'choice' });
   }
   askTarget() {
     const list = this.v.players.filter(p => p.id !== this.v.you && !p.out).sort((a, b) => a.n - b.n);
@@ -383,11 +315,4 @@ export class Table {
     this.landing = null;
     if (prev && !events.length && prev.vuln !== v.vuln) this.renderMe();
   }
-
-  showEmote(pid, i) {
-    if (!this.v || !EMOTES[i]) return;
-    const r = pid === this.v.you ? $('#me').getBoundingClientRect() : this.seatRect(pid);
-    if (r) floatText(r, EMOTES[i], 'say');
-  }
-  link(ok) { if (!ok) toast('เน็ตหลุด กำลังต่อกลับเข้าห้อง…', true); else toast('ต่อกลับเข้าห้องแล้ว'); }
 }

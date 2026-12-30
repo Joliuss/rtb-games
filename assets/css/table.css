@@ -5,7 +5,7 @@ body[data-colour=y] #table{--glow:var(--gold)}
 body[data-colour=g] #table{--glow:var(--jade)}
 body[data-colour=b] #table{--glow:var(--blue)}
 .table-bar{display:flex;align-items:center;padding:.25rem .4rem;gap:.1rem;flex:none}
-#status{flex:1;text-align:center;font-size:1.05rem;line-height:1.25;color:var(--soft);min-width:0;padding:0 .3rem}
+#status{flex:1;text-wrap:balance;text-align:center;font-size:1.05rem;line-height:1.25;color:var(--soft);min-width:0;padding:0 .3rem}
 #status b{color:var(--paper)}
 
 #felt{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
@@ -78,7 +78,7 @@ body[data-colour=b] #table{--glow:var(--blue)}
 .btn.hot,.btn.catch{animation:pulse .45s infinite alternate!important}
 .catch{max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:block}
 @keyframes pulse{to{transform:scale(1.08)}}
-#hand{--cw:78px;position:relative;height:calc(var(--cw)*1.5 + 44px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
+#hand{--cw:78px;position:relative;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;height:calc(var(--cw)*1.5 + 44px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
 #hand:not(.scroll){overflow:visible}
 #hand::-webkit-scrollbar,#seats::-webkit-scrollbar{display:none}
 .card{position:absolute;left:0;top:20px;width:var(--cw);aspect-ratio:2/3;padding:0;border-radius:10px;transition:transform .32s var(--out)}
@@ -90,6 +90,9 @@ body[data-colour=b] #table{--glow:var(--blue)}
 .card:focus-visible{outline:0}
 .card:focus-visible svg{outline:3px solid var(--gold);border-radius:10px}
 .card:focus-visible span{transform:translateY(-16px)}
+/* ใบที่เลือกหรือชี้อยู่ แง้มให้เห็นใบเดียว */
+.card.picked,.card:focus-visible{--k:1.05}
+@media(hover:hover) and (pointer:fine){#hand:not(.peeking) .card:hover{--k:1.05}}
 @media(hover:hover) and (pointer:fine){.card.ok:hover span{transform:translateY(-18px) scale(1.06)}}
 .spacer{position:absolute;left:0;top:0;width:1px;height:1px}
 

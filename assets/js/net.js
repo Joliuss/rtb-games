@@ -59,7 +59,7 @@ export async function joinNet(code, on) {
       peer.destroy();
       opened ? on.close() : fail(err);
     };
-    const t = setTimeout(() => end(Object.assign(new Error('เชื่อมต่อห้องไม่สำเร็จ ลองเปลี่ยน Wi‑Fi หรือเน็ตมือถือ'), { type: 'timeout' })), 15000);
+    const t = setTimeout(() => end(Object.assign(new Error('เชื่อมต่อห้องไม่สำเร็จ ลองเปลี่ยน Wi‑Fi หรือเน็ตมือถือ'), { type: 'timeout' })), 10000);
     peer.on('error', e => { if (!opened || e.type === 'webrtc') end(e); });
     conn.on('open', () => {
       opened = true;

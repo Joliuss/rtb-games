@@ -41,6 +41,9 @@ const S = {
   hit() { tone(130, 0, 0.35, { type: 'sawtooth', vol: 0.16, to: 45 }); swish(0, 0.25, 0.25, 500); },
   out() { [330, 262, 196, 131].forEach((f, i) => tone(f, i * 0.13, 0.25, { type: 'sawtooth', vol: 0.09 })); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.3)); },
+  chip() { tone(2100, 0, 0.05, { vol: 0.07 }); tone(2900, 0.035, 0.07, { vol: 0.06 }); },
+  peek() { swish(0, 0.09, 0.09, 4200); },
+  lose() { tone(262, 0, 0.18, { to: 220 }); tone(196, 0.16, 0.3, { to: 147 }); },
   tap() { tone(520, 0, 0.05, { vol: 0.06 }); },
 };
 export function sfx(name) {

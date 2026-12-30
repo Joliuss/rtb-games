@@ -5,7 +5,7 @@
 // ทุกคนอ่าน presence ของกันได้หมด มือของแต่ละคนจึงเข้ารหัสด้วยกุญแจ ECDH ระหว่าง host กับคนนั้น
 //   host:    {rm รหัสห้อง, h, k กุญแจ, L ล็อบบี้, m ข้อความล่าสุด, G สถานะเกม, H มือที่เข้ารหัส (เท่าที่ใส่ได้ต่อรอบส่ง)}
 //   ผู้เล่น: {rm, n ชื่อ, k กุญแจ, pf หลักฐาน, q คำสั่งล่าสุด, a มือชุดล่าสุดที่ได้รับ}
-import { packPublic, packHand, unpackView } from './clash/codec.js';
+import { rulesOf } from './games.js';
 import { session } from './store.js';
 
 const LIMIT = 3900, GONE_AFTER = 4000, RESEND = 3000, SLOT = 130;
@@ -125,7 +125,7 @@ export async function hostNet(code, on, resume) {
   }
   const peers = new Map(); // peer -> {key กุญแจร่วม, last คำสั่งล่าสุด, ack มือที่ได้รับแล้ว, box, boxOf, sentAt, gone, bad}
   const hands = new Map(); // pid -> {text, ver}
-  let dead = false, says = [], sayId = Date.now(), game = null, batches = [], gameN = Date.now(), handN = 0, members = [], L = null, beat = 0;
+  let codec = null, dead = false, says = [], sayId = Date.now(), game = null, batches = [], gameN = Date.now(), handN = 0, members = [], L = null, beat = 0;
 
   async function meet(p) {
     const { k, n, pf } = p.presence;
@@ -208,12 +208,13 @@ export async function hostNet(code, on, resume) {
     close(cid) { const x = peers.get(cid); if (x) { clearTimeout(x.gone); x.bad = true; } },
     lobby(l, list, g) {
       members = list;
+      codec = rulesOf(l.game).codec;
       if (g !== this.g) { this.g = g; game = null; batches = []; }
       const known = new Set(list.map(m => m.id));
       L = {
-        c: l.code, m: l.mode === 'nomercy' ? 1 : 0, o: [l.opts.timer, l.opts.stack ? 1 : 0, l.opts.hand], h: l.host, g: l.inGame ? 1 : 0, y: l.playing ? 1 : 0,
+        c: l.code, i: l.game, m: l.mode, o: l.opts, h: l.host, g: l.inGame ? 1 : 0, y: l.playing ? 1 : 0,
         // ช่องสุดท้ายคือช่วงต้นของป้ายเครื่อง ให้แต่ละคนรู้ว่าตัวเองคือใคร
-        p: list.map(m => [m.id, m.name, (m.bot ? 1 : 0) + (m.online ? 2 : 0), m.wins, m.cid ? m.cid.slice(0, 8) : 0]),
+        p: list.map(m => [m.id, m.name, (m.bot ? 1 : 0) + (m.online ? 2 : 0) + (m.ready ? 4 : 0), m.wins, m.cid ? m.cid.slice(0, 8) : 0]),
         x: g ? g.players.filter(p => !known.has(p.id)).map(p => [p.id, p.name]) : [],
       };
       push();
@@ -225,12 +226,12 @@ export async function hostNet(code, on, resume) {
       const remote = new Set(list.filter(m => m.cid).map(m => m.id));
       const hv = g.players.map(p => {
         if (!remote.has(p.id)) return 0;
-        const text = packHand(g, p.id), h = hands.get(p.id);
+        const text = codec.packHand(g, p.id), h = hands.get(p.id);
         if (h?.text === text) return h.ver;
         hands.set(p.id, { text, ver: ++handN });
         return handN;
       });
-      game = { ids: g.players.map(p => p.id), pub: { ...packPublic(g, left), n: gameN, ep: epoch, hv } };
+      game = { ids: g.players.map(p => p.id), pub: { ...codec.packPublic(g, left), n: gameN, ep: epoch, hv } };
       push();
     },
     destroy() {
@@ -285,8 +286,8 @@ export async function joinNet(code, on) {
     if (mine && news !== lastL) {
       lastL = news;
       on.message({
-        t: 'lobby', code: l.c, online: true, mode: l.m ? 'nomercy' : 'classic', opts: { timer: l.o[0], stack: !!l.o[1], hand: l.o[2] }, host: l.h, inGame: !!l.g, playing: !!l.y, you: mine[0],
-        members: l.p.map(([id, name, f, wins]) => ({ id, name: String(name), bot: !!(f & 1), online: !!(f & 2), wins: +wins || 0 })),
+        t: 'lobby', code: l.c, online: true, game: l.i, mode: l.m, opts: l.o, host: l.h, inGame: !!l.g, playing: !!l.y, you: mine[0],
+        members: l.p.map(([id, name, f, wins]) => ({ id, name: String(name), bot: !!(f & 1), online: !!(f & 2), ready: !!(f & 5), wins: +wins || 0 })),
       });
     }
     if (mine) deliver();
@@ -312,7 +313,7 @@ export async function joinNet(code, on) {
     if (ended) return;
     const news = (g.e || []).filter(b => (lastN === null ? b[1].some(e => e.t === 'start') : b[0] > lastN)).flatMap(b => b[1]);
     lastN = g.n;
-    on.message({ t: 'game', v: unpackView(g, seat >= 0 ? hand.text : null, mine[0], id => names.get(id) || 'ผู้เล่น'), ev: news, left: g.l });
+    on.message({ t: 'game', v: rulesOf(L.i).codec.unpackView(g, seat >= 0 ? hand.text : null, mine[0], id => names.get(id) || 'ผู้เล่น'), ev: news, left: g.l });
   });
 
   main.onPeers(({ joined, updated, left, quit }) => {
@@ -348,7 +349,7 @@ export async function watchRooms(cb) {
     for (const p of peers) {
       const { h, L, rm } = p.presence;
       if (h !== 1 || p.sameTab || typeof rm !== 'string' || !Array.isArray(L?.p)) continue;
-      seen.set(rm, { code: rm, name: String(L.p.find(m => m?.[0] === L.h)?.[1] || ''), count: L.p.length, mode: L.m ? 'nomercy' : 'classic', playing: !!L.y });
+      seen.set(rm, { code: rm, name: String(L.p.find(m => m?.[0] === L.h)?.[1] || ''), count: L.p.length, game: L.i, mode: L.m, playing: !!L.y });
     }
     tell([...seen.values()]);
   }, () => tell([]));

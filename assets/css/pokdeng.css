@@ -1,0 +1,101 @@
+/* โต๊ะป๊อกเด้ง — ใช้โครงที่นั่งจาก table.css */
+[data-game=pokdeng] #table{--glow:var(--gold)}
+[data-game=pokdeng] .ring::before{background:radial-gradient(closest-side,#17623f,#0f4a31);box-shadow:inset 0 0 0 3px #b98a2c,inset 0 0 0 9px #0f4a31,inset 0 0 0 11px #2f7d57,0 10px 0 var(--felt-3)}
+[data-game=pokdeng] #felt[data-crowd] #center{--c:clamp(56px,min(11vh,21vw),108px);gap:clamp(.7rem,3vw,2rem);align-items:center}
+#shoe{width:calc(var(--c)*.72);border-radius:12%/8%;box-shadow:4px 4px 0 -1px var(--paper-2),7px 7px 0 -1px #a38f63;transform:rotate(-7deg)}
+#dealer{display:grid;justify-items:center;gap:.45rem;min-width:calc(var(--c)*2.1)}
+.dl-who{display:flex;align-items:center;gap:.45rem;line-height:1.3;white-space:nowrap}
+.dl-who svg{width:20px;height:20px;color:var(--gold)}
+.dl-who span{color:var(--soft)}
+#dealer.on .dl-who b{color:var(--gold)}
+.dl-cards{display:flex;justify-content:center;height:calc(var(--c)*1.5);min-width:var(--c)}
+.dl-cards span{width:var(--c);flex:none}
+.dl-cards span svg{filter:drop-shadow(0 3px 0 rgb(0 0 0/.28))}
+.dl-cards span+span{margin-left:calc(var(--c)*-.36)}
+.dl-cards:empty{border:2px dashed #3d9169;border-radius:12%/8%}
+.dl-tag{min-height:1.9rem;display:flex;align-items:center;gap:.4rem;font-size:1.05rem;white-space:nowrap;color:var(--soft)}
+.dl-tag b,.my-tag b{background:var(--felt-3);color:var(--paper);border-radius:8px;padding:.1rem .7rem}
+.dl-tag em,.my-tag em{font-style:normal;font-weight:600;background:var(--gold);color:var(--ink);border-radius:8px;padding:.1rem .6rem}
+.dl-tag.hot b{background:#c93220;color:#fff}
+#round{display:grid;justify-items:center;line-height:1.25;color:var(--soft);width:calc(var(--c)*.72)}
+#round b{font:400 2.1rem/1.05 Bowlby,Impact,sans-serif;color:var(--paper)}
+#round small{font-size:.85rem;white-space:nowrap}
+
+/* ที่นั่ง */
+[data-game=pokdeng] .seat .n{right:auto;left:-9px;bottom:auto;top:-7px;min-width:25px;height:25px;border-radius:8px;transform:none;white-space:nowrap;z-index:3}
+.seat .n[hidden]{display:none}
+.seat.ready .n{background:#5fd6a0;color:var(--ink);border-radius:50%;animation:pop .25s var(--pop)}
+.seat .n svg{width:16px;height:16px;stroke-width:3}
+.seat.pok .n{background:var(--gold)}
+.mc{display:flex;justify-content:center;margin-top:-13px;position:relative;z-index:2;height:36px}
+.mc span{width:24px;flex:none}
+.mc span+span{margin-left:-7px}
+.mf{position:relative;display:grid;justify-items:center;align-content:center;width:24px;height:36px;border-radius:4px;background:#fffaf0;color:var(--ink);box-shadow:0 0 0 1px #00000040,0 2px 0 #0005;font-style:normal}
+.mf b{font:400 1.02rem/1 Bowlby,Impact,sans-serif;letter-spacing:-.05em}
+.mf svg{width:12px;height:12px}
+.mf.red{color:#d2321f}
+.mf.back{background:var(--ink);box-shadow:inset 0 0 0 2px #fffaf0,0 2px 0 #0005}
+.mf.back::before{content:"";width:11px;height:11px;background:#e8432f;transform:rotate(45deg);border-radius:2px}
+[data-game=pokdeng] .nm{margin-top:3px}
+.bt{font-size:.82rem;line-height:1.3;color:var(--soft);white-space:nowrap}
+.bt.on{color:#ffd36b;font-weight:600}
+.bt.up{color:#7be3b4;font-weight:600}
+.bt.down{color:#ff9c8d;font-weight:600}
+.seat.win .av{box-shadow:0 0 0 3px var(--felt-3),0 0 0 6px #5fd6a0}
+.seat.lose .av{filter:saturate(.45) brightness(.75)}
+[data-game=pokdeng] [data-crowd=s] .seat,[data-game=pokdeng] [data-crowd=m] .seat{--a:46px;width:68px}
+[data-game=pokdeng] [data-crowd=l] .mc,[data-game=pokdeng] [data-crowd=xl] .mc{display:none}
+[data-game=pokdeng] [data-crowd=xl] .bt{font-size:.75rem}
+/* โต๊ะวงรีบนจอใหญ่: ไพ่อยู่ข้างที่นั่ง */
+[data-game=pokdeng] .ring[data-crowd=s] .seat,[data-game=pokdeng] .ring[data-crowd=m] .seat{--a:56px;width:88px}
+[data-game=pokdeng] .ring[data-crowd=l] .mc{display:flex}
+[data-game=pokdeng] .ring .mc{position:absolute;left:calc(50% + 12px);top:14px;margin:0}
+[data-game=pokdeng] .ring[data-crowd=l] .mc{left:calc(50% + 10px);top:8px;transform:scale(.86);transform-origin:left top}
+.chip-pic{padding-top:20%}
+.chip-fly{aspect-ratio:2/3;display:grid;place-items:center}
+.chip-fly svg{width:100%}
+
+/* ฝั่งเรา */
+#pd{display:grid;grid-template-rows:auto auto;justify-items:center;gap:.5rem;padding:.3rem .8rem .8rem;max-width:900px;margin:auto}
+#pd-main{--w:88px;position:relative;height:calc(var(--w)*1.5 + 2.4rem);width:100%;display:grid;justify-items:center;align-content:start;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.mine{display:flex;gap:.5rem;height:calc(var(--w)*1.5)}
+.my{width:var(--w);cursor:grab}
+.my-tag{display:flex;gap:.4rem;margin-top:.45rem;font-size:1.05rem;line-height:1.5}
+.my-tag.hot b{background:var(--gold);color:var(--ink)}
+.my-tag.hot em{background:#c93220;color:#fff}
+.my-tag.late{animation:late .3s 3s backwards}
+[data-hide] .my-tag.late{animation:none}
+@keyframes late{from{opacity:0}}
+#pd-acts{display:flex;gap:.8rem;justify-content:center;align-items:center;min-height:58px;width:min(100%,460px)}
+#pd-acts .btn{flex:1}
+#pd-acts .btn.sm{flex:0 0 auto;min-height:52px}
+#pd-acts p{color:var(--soft);text-align:center}
+#pd-acts .res{flex:1;font-weight:600;font-size:1.35rem;color:var(--paper);white-space:nowrap}
+#pd-acts .res.up{color:#7be3b4}
+#pd-acts .res.down{color:#ff9c8d}
+.chips{display:flex;gap:clamp(.5rem,3vw,1.1rem);align-self:center;height:100%;align-items:center}
+.chips button{width:clamp(66px,19vw,84px);border-radius:50%;transition:transform .12s var(--out)}
+.chips button:active{transform:translateY(5px) scale(.95)}
+@media(hover:hover){.chips button:hover{transform:translateY(-5px)}}
+.wait{display:flex;align-items:center;gap:1rem;height:100%;font-size:1.15rem;line-height:1.4}
+.wait>svg{width:46px;height:46px;color:var(--gold)}
+.wait small{color:var(--soft);font-size:.95rem}
+.stack{width:64px;animation:pop .3s var(--pop)}
+.my-bet{display:flex;align-items:center;gap:.4rem;color:var(--soft);white-space:nowrap}
+.my-bet svg{width:26px;height:26px}
+.my-bet b{color:var(--paper)}
+.me-tag .hot{font-weight:600}
+
+@media(min-width:860px) and (min-height:640px){#pd-main{--w:100px}#pd{grid-template-columns:1fr minmax(0,24rem);grid-template-rows:auto;align-items:center;gap:1.5rem;padding-bottom:1rem}#pd-acts{width:100%}}
+@media(max-height:560px){
+  #pd{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto;align-items:center;padding:.1rem .8rem .5rem}
+  #pd-main{--w:58px;width:auto;min-width:290px;height:calc(var(--w)*1.5 + 1.9rem)}
+  .my-tag{font-size:.95rem;margin-top:.25rem}
+  .chips button{width:60px}
+  [data-game=pokdeng] #felt[data-crowd] #center{--c:50px;padding:0}
+  [data-game=pokdeng] #felt:not(.ring)[data-crowd] .seat{--a:36px;width:56px}
+  [data-game=pokdeng] #felt:not(.ring) #seats{padding-top:.5rem;gap:.2rem .3rem}
+  [data-game=pokdeng] #felt:not(.ring) .mc{height:26px}[data-game=pokdeng] #felt:not(.ring) .mc span{transform:scale(.72);transform-origin:top center;width:18px}[data-game=pokdeng] #felt:not(.ring) .mc span>i{margin-left:-3px}
+  [data-game=pokdeng] #felt:not(.ring) :is(.nm,.bt){font-size:.75rem;line-height:1.2;margin-top:0}
+  .dl-tag{min-height:1.5rem;font-size:.95rem}
+}
