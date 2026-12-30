@@ -8,6 +8,7 @@ import { roleSVG, roleFace } from './art.js';
 import { SKY } from './sky.js';
 import { callout, confetti, burst, center, shake, calm } from '../fx.js';
 import { sfx } from '../sound.js';
+import { emojiPanel, onlyEmoji } from '../emoji.js';
 
 const TIME = { reveal: 'dusk', night: 'night', witch: 'night', dawn: 'day', day: 'day', vote: 'dusk', verdict: 'dusk', shoot: 'dusk', bang: 'dusk', over: 'day' };
 const HOW = { vote: 'ถูกโหวตออก', shot: 'ถูกนายพรานยิง', love: 'ตรอมใจตามคนรัก', bite: 'ถูกหมาป่ากัด', stab: 'ถูกฆาตกรแทง', poison: 'โดนยาพิษ' };
@@ -19,7 +20,8 @@ export class WolfTable extends Table {
   dockHTML = `<div id="wf"><button id="wf-card" aria-label="ไพ่บทบาทของคุณ แตะเพื่อเปิดดู กดค้างเพื่อแง้ม"></button><div id="wf-text"></div><div id="wf-acts"></div></div>
     <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec">โน้ตลับ</button>${showSwitch()}</div>
     <div id="log" tabindex="0"><ol></ol><p class="veil">กดค้างเพื่ออ่าน</p></div>
-    <form id="say"><input maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="พิมพ์ข้อความ"><button class="btn gold sm" aria-label="ส่ง">${icon('send')}</button></form></section>`;
+    <div id="emo" aria-label="เลือกอีโมจิ" hidden></div>
+    <form id="say"><input maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="พิมพ์ข้อความ"><button type="button" class="emo-btn" aria-label="อีโมจิ" aria-expanded="false" aria-controls="emo">${icon('smile')}</button><button class="btn gold sm" aria-label="ส่ง">${icon('send')}</button></form></section>`;
   picks = [];
   star = false;
   heal = false;
@@ -37,9 +39,11 @@ export class WolfTable extends Table {
     peekable($('#log'), { on: all });
     $('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { this.tab = b.dataset.tab; this.renderChat(); } };
     const f = $('#say'), i = f.firstElementChild;
-    f.onsubmit = e => { e.preventDefault(); const text = i.value.trim(); if (!text) return; i.value = ''; this.speak(text); };
-    i.onfocus = () => { if (small.matches) { document.body.dataset.typing = '1'; this.fit(); this.toEnd(); } };
-    i.onblur = () => { delete document.body.dataset.typing; this.fit(); this.toEnd(); };
+    f.onsubmit = e => { e.preventDefault(); const text = i.value.trim(); if (!text) return; i.value = ''; this.emoji.close(); this.speak(text); };
+    const typing = () => { if (small.matches && (this.emoji.open || document.activeElement === i)) document.body.dataset.typing = '1'; else delete document.body.dataset.typing; this.fit(); this.toEnd(); };
+    this.emoji = emojiPanel($('.emo-btn'), $('#emo'), i, typing);
+    i.onfocus = typing;
+    i.onblur = () => setTimeout(typing);
     this.watch ||= (visualViewport?.addEventListener('resize', () => this.fit()), true);
     this.tick ||= setInterval(() => this.paintClock(), 500);
   }
@@ -53,6 +57,7 @@ export class WolfTable extends Table {
   }
   reset() {
     super.reset();
+    this.emoji?.close();
     Object.assign(this, { picks: [], star: false, heal: false, lines: [], tab: 'day', unread: 0, builtFor: '', endAt: 0 });
     delete document.body.dataset.time;
     delete document.body.dataset.typing;
@@ -354,13 +359,14 @@ export class WolfTable extends Table {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || ol.dataset.tab !== this.tab, last = +ol.dataset.last || 0;
       const TAG = { wolf: 'ฝูง', dead: 'คนตาย', note: 'โน้ต', mod: 'กรรมการ' };
       const hue = id => AV[Math.max(0, v.players.findIndex(p => p.id === id)) % AV.length];
-      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${sec ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : 'ยังไม่มีใครพิมพ์'}</li>`;
+      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''} ${onlyEmoji(x.text) ? 'big' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${sec ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : 'ยังไม่มีใครพิมพ์'}</li>`;
       Object.assign(ol.dataset, { key, tab: this.tab, last: list.at(-1)?.i || last });
       if (stick) this.toEnd();
     }
     const i = $('#say input'), off = (!v.isMod && !me && v.phase !== 'over') || (me?.alive && me.mute && !night && v.phase !== 'over');
     i.disabled = off;
-    $('#say button').disabled = off;
+    document.querySelectorAll('#say button').forEach(b => { b.disabled = off; });
+    if (off) this.emoji.close();
     i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกับคนตาย' : night ? 'พิมพ์ข้อความลับ' : 'พิมพ์คุยกับทุกคน';
   }
 

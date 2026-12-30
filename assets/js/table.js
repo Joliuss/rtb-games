@@ -2,7 +2,8 @@
 import { $, esc, modal } from './ui.js';
 import { floatText, center } from './fx.js';
 
-export const EMOTES = ['ฮ่าๆๆ', 'โหดจัด!', 'ใจเย็นนน', 'สู้ๆ', 'แกล้งกันนี่', 'GG'];
+export const EMOTES = ['ฮ่าๆๆ', 'โหดจัด!', 'ใจเย็นนน', 'สู้ๆ', 'แกล้งกันนี่', 'GG', '😂', '😱', '😭', '😡', '👏', '❤️'];
+const WORDS = 6; // ลำดับที่ 6 เป็นต้นไปคืออีโมจิ
 export const AV = ['#e8432f', '#f2a916', '#149c68', '#2a68dc', '#d65a9b', '#7b5bd6', '#1f9fb5', '#c96a2b'];
 
 // ตัวย่อชื่อ: ข้ามสระหน้าในภาษาไทย (เ แ โ ใ ไ)
@@ -108,12 +109,12 @@ export class Table {
   /** แนบเลขตาที่เห็นอยู่ เพื่อให้ host ทิ้งคำสั่งที่มาช้าหรือซ้ำ */
   send(a) { this.room()?.send({ ...a, s: this.v.seq }); }
   async askEmote() {
-    const i = await modal(`<h2>ส่งข้อความด่วน</h2><div class="emotes">${EMOTES.map((t, k) => `<button class="btn paper" data-v="${k}">${t}</button>`).join('')}</div>`);
+    const i = await modal(`<h2>ส่งข้อความด่วน</h2><div class="emotes">${EMOTES.map((t, k) => `<button class="${k < WORDS ? 'btn paper' : 'emoji'}" data-v="${k}">${t}</button>`).join('')}</div>`);
     if (i != null) this.room()?.emote(+i);
   }
   showEmote(pid, i) {
     if (!this.v || !EMOTES[i]) return;
     const r = pid === this.v.you ? $('#me').getBoundingClientRect() : this.seatRect(pid);
-    if (r) floatText(r, EMOTES[i], 'say');
+    if (r) floatText(r, EMOTES[i], i < WORDS ? 'say' : 'say emoji');
   }
 }

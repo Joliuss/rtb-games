@@ -187,7 +187,8 @@ dialog[open] .sheet{animation:sheet .3s var(--pop)}
 .targets{display:grid;gap:.5rem}
 .targets button{display:flex;justify-content:space-between;align-items:center;min-height:50px;padding:0 1rem;border-radius:12px;background:#f3e4bf}
 .targets button:hover{background:var(--gold)}
-.emotes{display:grid;grid-template-columns:1fr 1fr;gap:.8rem .7rem}
+.emotes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.8rem .5rem}.emotes .btn{grid-column:span 3;padding-inline:.4rem}
+.emotes .emoji{height:50px;font-size:1.9rem;line-height:1;border-radius:12px;transition:transform .12s var(--out)}.emotes .emoji:active{transform:scale(1.25)}
 .loading{text-align:center;padding:1rem 0 .4rem}
 .spin{width:78px;margin:0 auto 1.2rem;animation:flip 1.1s infinite ease-in-out}
 @keyframes flip{50%{transform:rotateY(180deg)}to{transform:rotateY(360deg)}}
