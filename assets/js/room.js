@@ -95,6 +95,7 @@ export class HostRoom {
     if (m.t === 'act') this.act(who, m.a);
     else if (m.t === 'emote') this.emoteFrom(who, m.e);
     else if (m.t === 'ready') this.setReady(who, m.g);
+    else if (m.t === 'want') this.setWant(who, m.g);
     else if (m.t === 'mic') this.setMic(who, !!m.on);
     else if (m.t === 'name') this.setName(who, m);
     else if (m.t === 'leave') { this.net.close(cid); this.remove(who); }
@@ -173,7 +174,7 @@ export class HostRoom {
   sync() {
     const lobby = {
       t: 'lobby', code: this.code, online: this.online, game: this.gameId, mode: this.mode, opts: this.opts, host: this.meId, playing: this.playing, inGame: !!this.game,
-      members: this.members.map(({ id, name, real, bot, online, wins, ready }) => ({ id, name, real: real || '', bot, online, wins, ready: bot || !!ready })),
+      members: this.members.map(({ id, name, real, bot, online, wins, ready, want }) => ({ id, name, real: real || '', bot, online, wins, ready: bot || !!ready, ...(want && { want }) })),
     };
     if (this.net?.peer) this.members.forEach((m, i) => { // ที่อยู่สำหรับต่อสายเสียงถึงกัน
       const peer = m.id === this.meId ? this.net.peer.id : m.cid && this.net.peerOf(m.cid);
@@ -259,7 +260,7 @@ export class HostRoom {
     try { game = this.rules.newGame(this.members, this.mode, { ...this.opts, host: this.meId }, ...(this.rules.remember ? [this.past] : [])); } catch (e) { return this.on({ t: 'err', text: e.message }); }
     for (const t of this.sideTimers) clearTimeout(t);
     this.sideTimers.clear();
-    for (const m of this.members) Object.assign(m, { afk: 0, ready: true });
+    for (const m of this.members) Object.assign(m, { afk: 0, ready: true, want: '' });
     this.game = game;
     if (this.rules.remember) this.past = this.rules.remember(game, this.past);
     this.sync();
@@ -274,6 +275,13 @@ export class HostRoom {
     this.soon = null;
     this.game = null;
     this.members = this.members.filter(m => m.bot || m.online);
+    for (const m of this.members) m.want = '';
+    this.sync();
+  }
+  /** จบรอบแล้วบอกว่าอยากเล่นอะไรต่อ แตะซ้ำคือเปลี่ยนใจ */
+  setWant(who, id) {
+    if (!who || this.playing || !this.game || rulesOf(id).id !== id) return;
+    who.want = who.want === id ? '' : id;
     this.sync();
   }
   setMode(mode) { this.mode = mode; if (this.opts.roles) this.opts = { ...this.opts, roles: null }; this.sync(); }
@@ -415,6 +423,7 @@ export class GuestRoom {
     if (!this.gone) { this.leave(true); this.on({ t: 'bye', why: 'ต่อกลับเข้าห้องไม่ได้ เจ้าของห้องอาจปิดห้องไปแล้ว' }); }
   }
   ready(g) { this.net?.send({ t: 'ready', g }); }
+  want(g) { this.net?.send({ t: 'want', g }); }
   send(a) { this.net?.send({ t: 'act', a }); }
   emote(e) { this.net?.send({ t: 'emote', e }); }
   mic(on) { this.net?.send({ t: 'mic', on }); }

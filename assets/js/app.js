@@ -48,6 +48,14 @@ const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} 
 const gameNote = (g, here) => (!here ? g.best && `สนุกสุด ${g.best} คน` : g.id === G.id ? 'เปิดอยู่ตอนนี้' : here < g.min ? `ขาดอีก ${g.min - here} คน` : here > g.max ? `ผลัดกันเล่นทีละ ${g.max} คน` : 'ครบคนแล้ว');
 const gameCard = (g, here) => `<button class="game ${g.id} ${g.tone ? `board t-${g.tone}` : ''}" data-game="${g.id}" ${here && g.id === G.id ? 'disabled' : ''}>
   ${fan(g.art)}<span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${icon('people')}${people(g)}${gameNote(g, here) ? `<i>${gameNote(g, here)}</i>` : ''}</small></span></button>`;
+/** เกมที่แนะนำต่อจากนี้: รับคนในห้องได้ครบ ช่วงที่สนุกสุดตรงกับจำนวนคน และคนละแนวกัน ทุกเครื่องได้ชุดเดียวกัน */
+function nextUp(n, seed) {
+  const mix = s => { let h = seed * 2654435761 >>> 0; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h / 4294967296; };
+  const score = g => { const [lo, hi = lo] = (g.best || `${g.min}–${g.max}`).split('–').map(Number); return (n >= lo && n <= hi ? 2 : 0) + (n >= 5 && lo >= 3 ? 0.5 : 0) + mix(g.id); };
+  const list = Object.values(GAMES).filter(g => g.id !== G.id && n >= g.min && n <= g.max).map(g => [g, score(g)]).sort((a, b) => b[1] - a[1]).map(x => x[0]), out = [];
+  for (const g of list) if (!out.some(x => x.cat === g.cat)) out.push(g);
+  return [...new Set([...out, ...list])].slice(0, 3);
+}
 let shelfHere = 0; // เปิดชั้นเกมอยู่ในล็อบบี้ที่มีกี่คน (0 = หน้าแรก)
 function paintShelf(here = 0) {
   const at = here ? '#modal .pick-' : '#';
@@ -260,6 +268,10 @@ async function hopSheet() {
 }
 /** เปลี่ยนเกมโดยทุกคนอยู่ห้องเดิม (เจ้าของห้องเท่านั้น) */
 async function swapGame() {
+  const id = await chooseGame();
+  if (id) room?.setGame?.(id, local.get('rtb.mode.' + id));
+}
+async function chooseGame() {
   shelfHere = lobby.members.length;
   pick.cat = pick.heads = '';
   const done = modal(`<h2>เปลี่ยนเกม</h2><p>ทุกคนอยู่ห้องเดิม ไม่ต้องส่งลิงก์ใหม่</p><div class="chips-row pick-cats" role="group" aria-label="หมวดเกม"></div><div class="chips-row small pick-heads" role="group" aria-label="จำนวนคน"></div><div class="pick-games"></div>
@@ -268,7 +280,7 @@ async function swapGame() {
   const id = await done;
   shelfHere = 0;
   pick.cat = pick.heads = '';
-  if (id) room?.setGame?.(id, local.get('rtb.mode.' + id));
+  return id;
 }
 async function leave() {
   const warn = room?.isHost && room.online ? 'คุณเป็นเจ้าของห้อง ถ้าออก ห้องจะปิดและทุกคนจะหลุด' : 'ถ้าอยู่กลางรอบ บอทจะเล่นมือของคุณต่อ';
@@ -292,6 +304,7 @@ function onMsg(m) {
         }
       }
       lobby = m;
+      paintNext();
       if (m.online) setURL(m.code);
       if (!m.inGame) {
         if (document.body.dataset.screen === 'table') { table.reset(); closeModal(); }
@@ -450,6 +463,16 @@ async function history(only = false) {
   if (a?.[0] === 'r') { await photo(all[+a.slice(1)]); return history(only); }
   if (a === 'clear') { if (await modal('<h2>ล้างประวัติทั้งหมด?</h2><p>ลบแล้วเอากลับมาไม่ได้</p><div class="row"><button class="btn paper" data-v="">ไม่ลบ</button><button class="btn red" data-v="1">ลบเลย</button></div>')) clearRecords(); return history(); }
 }
+/** ท้ายหน้าสรุป: เล่นเกมเดิมต่อ หรือเลือกเกมที่เหมาะกับคนในห้องตอนนี้ (เพื่อนโหวตได้ เจ้าของห้องเป็นคนเริ่ม) */
+function paintNext() {
+  const box = $('#next');
+  if (!box || !lobby) return;
+  const { members, you } = lobby, host = room?.isHost, n = members.length, inside = new Set(table?.v?.players.map(p => p.id)), fresh = members.filter(m => !inside.has(m.id)), mine = members.find(m => m.id === you)?.want;
+  const base = nextUp(n, members.reduce((s, m) => s + m.wins, 1)), voted = [...new Set(members.map(m => m.want).filter(w => GAMES[w] && w !== G.id && !base.some(g => g.id === w)))].map(w => GAMES[w]);
+  const card = g => { const who = members.filter(m => m.want === g.id); return `<button class="nx ${g.tone ? `t-${g.tone}` : ''}" data-next="${g.id}" ${host ? '' : `aria-pressed="${mine === g.id}"`}><span class="mini">${g.art.map((c, i) => `<i style="--i:${i - (g.art.length - 1) / 2}">${c}</i>`).join('')}</span><b>${g.id === G.id ? 'เกมเดิม' : g.name}</b><small>${g.id === G.id ? g.name : `${people(g)}`}</small>${who.length ? `<em title="${esc(who.map(m => m.name).join(', '))}">${who.length}</em>` : ''}</button>`; };
+  const html = `<h3>เล่นอะไรต่อดี <small>${host ? 'แตะเพื่อเลือก' : 'แตะเพื่อโหวต'}</small></h3>${fresh.length ? `<p>${fresh.slice(0, 3).map(m => `<b>${esc(m.name)}</b>`).join(', ')}${fresh.length > 3 ? ` และอีก ${fresh.length - 3} คน` : ''} ได้ลงเล่นรอบหน้าด้วย รวมเป็น ${n} คน</p>` : ''}<div class="nxs">${[G, ...base, ...voted].map(card).join('')}</div>`;
+  if (box.dataset.key !== html) { box.dataset.key = html; box.innerHTML = html; }
+}
 async function onOver() {
   const { v } = table;
   if (!v || v.phase !== 'over') return;
@@ -460,13 +483,22 @@ async function onOver() {
   const html = `${iWon ? '<div class="shot"></div><h2 class="sr">' : `<div class="win-card">${x.art}</div><h2>`}${x.title}</h2>
     <div class="row slim"><button class="btn paper sm" data-v="photo">${icon('save')}เก็บรูปผู้ชนะ</button><button class="btn paper sm" data-v="history">${icon('trophy')}ประวัติ</button></div>
     <ol class="rank ${x.team ? 'team' : ''}">${x.rows.map(([id, name, what, win]) => `<li class="${id === v.you ? 'you' : ''} ${win ? 'win' : ''}"><b>${esc(name)}${realTag(lobby?.members.find(m => m.id === id))}</b><span>${what}</span><small>ชนะ ${wins(id)}</small></li>`).join('')}</ol>
-    ${room?.isHost ? '<div class="row stick"><button class="btn paper" data-v="lobby">กลับล็อบบี้</button><button class="btn gold" data-v="again">เล่นอีกรอบ</button></div>' : '<div class="row stick"><p>รอเจ้าของห้องเริ่มรอบใหม่</p><button class="btn paper" data-do="leave">ออกจากห้อง</button></div>'}`;
+    <section id="next"></section>
+    ${room?.isHost ? '<div class="row stick"><button class="btn paper" data-v="lobby">ล็อบบี้</button><button class="btn paper" data-v="other">เกมอื่น</button><button class="btn gold" data-v="again">เล่นอีกรอบ</button></div>' : '<div class="row stick"><p>รอเจ้าของห้องเริ่มเกมต่อไป</p><button class="btn paper" data-do="leave">ออกจากห้อง</button></div>'}`;
   const wait = modal(html, { cls: 'result', lock: true });
+  paintNext();
   if (iWon) drawShot(rec);
   const a = await wait;
   if (a === 'photo' || a === 'history') { await (a === 'photo' ? photo(rec) : history()); return onOver(); } // ดูเสร็จกลับมาหน้าสรุปเดิม
   if (a === 'again') room?.start();
   else if (a === 'lobby') room?.toLobby();
+  else if (a === 'other' || a?.startsWith('go:')) {
+    const id = a === 'other' ? await chooseGame() : a.slice(3);
+    if (!id) return onOver();
+    if (!room?.isHost || room.playing) return;
+    room.toLobby();
+    room.setGame(id, local.get('rtb.mode.' + id));
+  }
 }
 
 // ---------- ปุ่มทั้งหมด ----------
@@ -539,6 +571,7 @@ document.addEventListener('click', e => {
   if (b.classList.contains('btn')) sfx('tap');
   if (d.do) DO[d.do]();
   else if (d.game && shelfHere) closeModal(d.game);
+  else if (d.next) { sfx('tap'); if (room?.isHost) closeModal(d.next === G.id ? 'again' : 'go:' + d.next); else room?.want?.(d.next); }
   else if (d.game) { if (needName()) { if (codeFromURL() && !room) join(codeFromURL()); else openGame(d.game); } } else if (d.modePick) pickMode(d.modePick);
   else if (d.cat !== undefined || d.heads !== undefined) { Object.assign(pick, d.cat !== undefined ? { cat: d.cat } : { heads: d.heads }); sfx('tap'); paintShelf(shelfHere); }
   else if (d.opt) room.setOpt(d.opt, JSON.parse(d.val));

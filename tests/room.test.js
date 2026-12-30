@@ -123,3 +123,17 @@ test('เปลี่ยนเกมในล็อบบี้: คนอยู
   room.start(); room.setGame('coup'); assert.equal(room.gameId, 'clash', 'กลางเกมเปลี่ยนไม่ได้');
   room.leave();
 });
+test('จบเกมแล้วโหวตเกมต่อไป: โหวตได้ตอนจบเท่านั้น แตะซ้ำคือยกเลิก เปลี่ยนใจได้ และล้างเมื่อเริ่มเกมใหม่', async () => {
+  let l;
+  const { room } = await play('clash', 'classic', 2, { opts: { timer: 10 } });
+  room.on = m => { if (m.t === 'lobby') l = m; };
+  const [me, a] = room.members, want = id => l.members.find(m => m.id === id).want;
+  room.setWant(a, 'wolf'); assert.equal(want(a.id), 'wolf');
+  room.setWant(a, 'coup'); assert.equal(want(a.id), 'coup');
+  room.setWant(a, 'ไม่มี'); assert.equal(want(a.id), 'coup', 'เกมที่ไม่มีจริงไม่นับ');
+  room.setWant(a, 'coup'); assert.ok(!want(a.id));
+  room.setWant(me, 'coup'); room.toLobby(); assert.ok(!want(me.id));
+  room.setWant(me, 'coup'); assert.ok(!want(me.id), 'อยู่ล็อบบี้ไม่ต้องโหวต');
+  room.start(); room.setWant(a, 'coup'); assert.ok(!want(a.id), 'กลางเกมโหวตไม่ได้');
+  room.leave(); await flush();
+});
