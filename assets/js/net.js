@@ -1,6 +1,31 @@
 // WebRTC ผ่าน PeerJS: เครื่องเจ้าของห้องเป็นศูนย์กลาง ผู้เล่นทุกคนต่อเข้าหา host โดยตรง
 const PREFIX = 'rtbgames-clash-';
 
+// PeerJS ไม่ยอมส่งข้อความเกิน 16 KB และตัดสายคนรับทิ้ง (แชทแวร์วูฟยาวๆ เกินได้) จึงแบ่งส่งเป็นท่อนแล้วต่อกลับที่ปลายทาง
+const PART = 5000; // ตัวอักษรต่อท่อน อักษรไทยใช้ตัวละ 3 ไบต์
+export function split(m) {
+  const s = JSON.stringify(m);
+  if (s.length < PART) return [m];
+  const n = Math.ceil(s.length / PART);
+  return Array.from({ length: n }, (_, i) => ({ t: '~', i, n, s: s.slice(i * PART, (i + 1) * PART) }));
+}
+/** รับทีละท่อน เรียก on เมื่อครบ (สายส่งเรียงลำดับให้แล้ว) */
+export function joiner(on) {
+  let list = [];
+  return m => {
+    if (m?.t !== '~') return on(m);
+    if (m.i === 0) list = [];
+    if (m.i !== list.length || !(m.n <= 400) || typeof m.s !== 'string') return;
+    list.push(m.s);
+    if (list.length < m.n) return;
+    const s = list.join('');
+    list = [];
+    let x;
+    try { x = JSON.parse(s); } catch { return; }
+    on(x);
+  };
+}
+
 function loadPeer() {
   if (window.Peer) return Promise.resolve();
   return new Promise((ok, fail) => {
@@ -35,14 +60,14 @@ export async function hostNet(code, on) {
     const cid = ++seq;
     conns.set(cid, conn);
     const drop = () => { if (conns.delete(cid)) on.close(cid); };
-    conn.on('data', m => { if (conns.has(cid) && m && typeof m === 'object') on.message(cid, m); });
+    conn.on('data', joiner(m => { if (conns.has(cid) && m && typeof m === 'object') on.message(cid, m); }));
     conn.on('close', drop);
     conn.on('error', drop);
   });
   return {
     peer, // ใช้ต่อสายเสียง (voice.js)
     peerOf: cid => conns.get(cid)?.peer || null,
-    send(cid, m) { const c = conns.get(cid); if (c?.open) c.send(m); },
+    send(cid, m) { const c = conns.get(cid); if (c?.open) for (const x of split(m)) c.send(x); },
     close(cid) { const c = conns.get(cid); conns.delete(cid); setTimeout(() => c?.close(), 300); },
     destroy() { dead = true; peer.destroy(); },
   };
@@ -67,9 +92,9 @@ export async function joinNet(code, on) {
     conn.on('open', () => {
       opened = true;
       clearTimeout(t);
-      ok({ peer, send: m => { if (conn.open) conn.send(m); }, destroy: () => { ended = true; peer.destroy(); } });
+      ok({ peer, send: m => { if (conn.open) for (const x of split(m)) conn.send(x); }, destroy: () => { ended = true; peer.destroy(); } });
     });
-    conn.on('data', m => on.message(m));
+    conn.on('data', joiner(m => on.message(m)));
     conn.on('close', () => end(new Error('ห้องปิดการเชื่อมต่อ')));
     conn.on('error', end);
   });
