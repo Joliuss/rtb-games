@@ -111,6 +111,29 @@ body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#3
 .tool[aria-pressed=true]{background:var(--gold);color:var(--ink);box-shadow:none}
 .tool:disabled{opacity:.45}
 
+/* โรลในตานี้ */
+#wf-cast{grid-column:1/-1;display:flex;gap:.4rem;align-items:center;margin:0 -.7rem;padding:.25rem .7rem .1rem;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 34px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 34px),#0000)}
+#wf-cast::-webkit-scrollbar{display:none}
+#wf-cast::after{content:"";flex:none;width:22px;height:1px}
+#wf-cast>span{flex:none;color:var(--soft);font-size:.88rem;white-space:nowrap;margin-right:.1rem}
+#wf-cast button{--t:#8fc3ff;flex:none;display:flex;align-items:center;gap:.4rem;height:38px;padding:0 .7rem 0 3px;border-radius:19px;background:var(--felt-2);color:var(--paper);font-size:.92rem;white-space:nowrap;cursor:help;transition:background-color .15s}
+#wf-cast i{width:32px;height:32px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px var(--t);flex:none;scale:.9}
+#wf-cast i svg{width:100%;height:100%;display:block}
+#wf-cast em{font-style:normal}
+#wf-cast b{color:var(--gold)}
+#wf-cast .t-w{--t:#ff6a55}#wf-cast .t-s{--t:#c9a0ff}
+#wf-cast.tiny em{display:none}#wf-cast.tiny button{padding-right:3px}#wf-cast.tiny button:has(b){padding-right:.6rem}
+@media(hover:hover){#wf-cast button:hover{background:var(--line)}}
+#wf-tip{position:fixed;z-index:61;width:max-content;max-width:min(370px,calc(100vw - 16px));display:flex;gap:.8rem;align-items:flex-start;padding:.75rem .95rem .8rem .8rem;border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0/.45);pointer-events:none;animation:enter .16s var(--out)}
+#wf-tip[hidden]{display:none}
+#wf-tip::after{content:"";position:absolute;left:var(--at);bottom:-8px;width:18px;height:18px;margin-left:-9px;rotate:45deg;background:var(--paper);border-radius:3px;z-index:-1}
+#wf-tip>i{width:66px;flex:none}
+#wf-tip>i svg{width:100%;display:block}
+#wf-tip b{display:block;font-size:1.2rem;line-height:1.3}
+#wf-tip small{display:block;font-size:.88rem;font-weight:600;color:#1f58b8}
+#wf-tip .t-w{color:#b02a18}#wf-tip .t-s{color:#7340b8}
+#wf-tip p{line-height:1.45;margin-top:.2rem;text-wrap:pretty}
+
 /* แชท: กระดาษตอนกลางวัน มืดตอนกลางคืน */
 #chat{--cb:#fff6e0;--ct:#14213a;--cs:#5f5a4b;--bub:#f3e4bf;display:flex;flex-direction:column;min-height:0;background:var(--cb);color:var(--ct);padding-bottom:env(safe-area-inset-bottom);transition:background-color 1.6s,color .8s}
 [data-time=night] #chat{--cb:#171d45;--ct:#e8ecff;--cs:#aab4e0;--bub:#28316a}
@@ -216,12 +239,13 @@ body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#3
   [data-game=wolf] .table-bar{grid-column:1/3}
   #chat{grid-area:2/2/4/3}
   #wf{grid-template-columns:auto minmax(0,1fr) auto;padding:.6rem 1.1rem calc(.6rem + env(safe-area-inset-bottom))}
-  #wf-text{align-self:center;min-height:0;grid-row:1/3}#wf-acts{grid-area:1/3/3/4}
+  #wf #wf-text{align-self:center;grid-row:1}#wf-acts{grid-area:1/3/2/4}
+  #wf-cast{grid-area:2/2/3/4;margin:0;padding:.2rem 2px}
 }
-@media (min-width:900px) and (min-height:561px){#wf-card,#wf-card .eye{width:84px}#wf-card .eye{height:112px}#wf-text{font-size:1.1rem}#wf-text p+p{font-size:1.05rem}}
+@media (min-width:900px) and (min-height:561px){#wf-cast{flex-wrap:wrap;overflow:visible;-webkit-mask:none;mask:none}#wf-cast::after{display:none}#wf-card,#wf-card .eye{width:84px}#wf-card .eye{height:112px}#wf-text{font-size:1.1rem}#wf-text p+p{font-size:1.05rem}}
 @media (max-height:560px){#phase{min-height:40px;padding:.1rem}#phase b{font-size:1.15rem}#news{inset:40px 0 0}#wf-card,#wf-card .eye{width:44px}#wf-card .eye{height:62px}#wf{padding-block:.35rem}}
 @media (max-width:899px) and (min-height:561px){
-  [data-typing] #felt{display:none!important}
+  [data-typing] :is(#felt,#wf-cast){display:none!important}
   [data-time=night] .wheel{transform:rotate(146deg)}
   [data-game=wolf][data-typing][data-screen=table] #table{grid-template-rows:auto auto minmax(0,1fr)}
 }

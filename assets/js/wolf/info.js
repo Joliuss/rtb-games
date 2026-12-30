@@ -2,13 +2,12 @@
 import { $, esc, modal } from '../ui.js';
 import { BACK } from '../clash/cards.js';
 import { sfx } from '../sound.js';
-import { ROLES, TEAMS, MIN_PLAYERS, recommend, countRoles, balance, problem } from './roles.js';
+import { ROLES, TEAMS, MIN_PLAYERS, recommend, countRoles, sorted, balance, problem } from './roles.js';
 import { roleSVG, roleFace } from './art.js';
 import { WolfTable } from './table.js';
 
 const c = r => roleSVG(r);
 const keys = mode => Object.keys(ROLES).filter(r => r !== 'villager' && (mode !== 'classic' || ROLES[r].base));
-const sorted = set => Object.keys(ROLES).filter(r => set[r]).map(r => [r, set[r]]);
 const heads = l => l.members.length - (l.opts.mod ? 1 : 0);
 const setOf = l => l.opts.roles || (heads(l) >= MIN_PLAYERS ? recommend(heads(l), l.mode) : {});
 const full = (set, n) => ({ ...set, villager: Math.max(0, n - countRoles(set)) });

@@ -49,6 +49,8 @@ export function recommend(n, mode) {
   for (const r of take) add(r);
   return out;
 }
+/** เรียงบทบาทในชุดตามลำดับไพ่ คืน [บทบาท, จำนวน] */
+export const sorted = set => Object.keys(ROLES).filter(r => set[r]).map(r => [r, set[r]]);
 export const countRoles = set => Object.values(set).reduce((a, b) => a + b, 0);
 /** คะแนนสมดุลของชุดบทบาท เมื่อเติมชาวบ้านจนครบ n คน */
 export const balance = (set, n) => Object.entries(set).reduce((a, [r, k]) => a + ROLES[r].w * k, 0) + Math.max(0, n - countRoles(set));

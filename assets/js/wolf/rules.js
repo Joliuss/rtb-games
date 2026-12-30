@@ -1,5 +1,5 @@
 // วิธีที่ห้องเดินเกมแวร์วูฟ: จับเวลาแต่ละช่วง บอท แชทแยกห้อง และปุ่มของกรรมการ
-import { newGame, apply, tick, waitsFor, botAct, botLine, viewFor, say, readMsg, readLog, access, alive, byId, DEFAULT_OPTS } from './engine.js';
+import { newGame, remember, apply, tick, waitsFor, botAct, botLine, viewFor, say, readMsg, readLog, access, alive, byId, DEFAULT_OPTS } from './engine.js';
 import { MIN_PLAYERS } from './roles.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -33,7 +33,7 @@ function botsGo(room, g) {
 }
 
 export default {
-  id: 'wolf', modes: ['extreme', 'classic'], defaults: DEFAULT_OPTS, apply, viewFor, waitsFor, newGame,
+  id: 'wolf', modes: ['extreme', 'classic'], defaults: DEFAULT_OPTS, apply, viewFor, waitsFor, newGame, remember,
   min: (mode, opts) => MIN_PLAYERS + (opts?.mod ? 1 : 0),
   anytime: new Set(), quiet: true,
   hello,

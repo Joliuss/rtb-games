@@ -38,6 +38,7 @@ export class HostRoom {
   members = []; // {id,key,name (aka),real (ชื่อจริง),bot,online,cid,wins,seen,afk,ready}
   game = null;
   nextPid = 1;
+  past = {}; // สิ่งที่แต่ละคนได้ในตาก่อนๆ (เกมที่แจกบทบาทใช้เลี่ยงการได้ซ้ำ) อยู่ที่เครื่องเจ้าของห้องเท่านั้น
   timer = null;
   sideTimers = new Set();
   deadline = 0;
@@ -74,8 +75,8 @@ export class HostRoom {
   }
 
   save() {
-    const { code, members, gameId, mode, opts, game, nextPid, meId, online } = this;
-    session.set(SAVE_KEY, JSON.stringify({ at: Date.now(), online, data: { code, members, gameId, mode, opts, game, nextPid, meId } }));
+    const { code, members, gameId, mode, opts, game, nextPid, past, meId, online } = this;
+    session.set(SAVE_KEY, JSON.stringify({ at: Date.now(), online, data: { code, members, gameId, mode, opts, game, nextPid, past, meId } }));
   }
 
   addMember(m) {
@@ -246,11 +247,12 @@ export class HostRoom {
     const min = this.rules.min(this.mode, this.opts);
     if (this.members.length < min) return this.on({ t: 'err', text: `ต้องมีผู้เล่นอย่างน้อย ${min} คน เพิ่มบอทหรือชวนเพื่อนก่อน` });
     let game;
-    try { game = this.rules.newGame(this.members, this.mode, { ...this.opts, host: this.meId }); } catch (e) { return this.on({ t: 'err', text: e.message }); }
+    try { game = this.rules.newGame(this.members, this.mode, { ...this.opts, host: this.meId }, ...(this.rules.remember ? [this.past] : [])); } catch (e) { return this.on({ t: 'err', text: e.message }); }
     for (const t of this.sideTimers) clearTimeout(t);
     this.sideTimers.clear();
     for (const m of this.members) Object.assign(m, { afk: 0, ready: true });
     this.game = game;
+    if (this.rules.remember) this.past = this.rules.remember(game, this.past);
     this.sync();
     this.keys = null;
     this.rules.schedule(this);

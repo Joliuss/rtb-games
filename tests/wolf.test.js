@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROLES, WOLVES, recommend, problem, balance, countRoles } from '../assets/js/wolf/roles.js';
-import { newGame, tick, apply, botAct, viewFor, waitsFor, alive, byId, ask, say, readMsg, readLog, isWolf, DEFAULT_OPTS } from '../assets/js/wolf/engine.js';
+import { newGame, tick, apply, botAct, viewFor, waitsFor, alive, byId, ask, say, readMsg, readLog, remember, isWolf, DEFAULT_OPTS } from '../assets/js/wolf/engine.js';
 
 const people = n => Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: 'คน' + (i + 1) }));
 /** วงที่กำหนดบทบาทเอง */
@@ -126,4 +126,30 @@ test('แชทฝูงใช้ได้ทั้งกลางวันก�
   assert.equal(say(g, 'p7', 'แอบส่ง', true).ch, 'note'); // คนที่ไม่ใช่หมาป่าส่งช่องลับ ได้แค่โน้ตของตัวเอง
   byId(g, 'p1').mute = true; assert.throws(() => say(g, 'p1', 'x')); assert.equal(say(g, 'p1', 'คุยกับฝูงได้', true).ch, 'wolf');
   byId(g, 'p2').alive = false; assert.equal(say(g, 'p2', 'ตายแล้ว', true).ch, 'dead');
+});
+test('เล่นอีกครั้งแจกบทใหม่ เลี่ยงคนเดิมแต่ไม่ถึงกับเป็นไปไม่ได้', () => {
+  const N = 1500, count = (n, fair) => {
+    let past = {}, prev = null, wolfAgain = 0, wolfAll = 0, sameRole = 0, special = 0; const total = {};
+    for (let k = 0; k < N; k++) {
+      const g = newGame(people(n), 'extreme', { ...DEFAULT_OPTS }, fair ? past : {});
+      past = remember(g, past);
+      assert.equal(g.players.length, n); assert.equal(Object.values(past)[0].length, Math.min(2, k + 1));
+      const now = Object.fromEntries(g.players.map(p => [p.id, p.role]));
+      for (const p of g.players) {
+        if (isWolf(p)) total[p.id] = (total[p.id] || 0) + 1;
+        if (!prev) continue;
+        if (WOLVES.includes(prev[p.id])) { wolfAll++; if (isWolf(p)) wolfAgain++; }
+        if (prev[p.id] !== 'villager') { special++; if (prev[p.id] === p.role) sameRole++; }
+      }
+      prev = now;
+    }
+    return { wolf: wolfAgain / wolfAll, role: sameRole / special, spread: Object.values(total) };
+  };
+  for (const n of [5, 8, 12]) {
+    const plain = count(n, false), fair = count(n, true);
+    assert.ok(fair.wolf < plain.wolf * 0.6, `${n}: ${fair.wolf} / ${plain.wolf}`); assert.ok(fair.wolf > 0.01, `${n}: ยังเป็นหมาป่าซ้ำได้ ${fair.wolf}`);
+    assert.ok(fair.role < plain.role * 0.6, `${n}: ${fair.role} / ${plain.role}`);
+    const avg = fair.spread.reduce((a, b) => a + b, 0) / n; assert.ok(fair.spread.every(x => Math.abs(x - avg) < avg * 0.3), 'ทุกคนได้เป็นหมาป่าพอๆ กัน ' + fair.spread);
+    if (process.env.SHOW) console.log(n, plain.wolf.toFixed(3), fair.wolf.toFixed(3), plain.role.toFixed(3), fair.role.toFixed(3), fair.spread.join());
+  }
 });

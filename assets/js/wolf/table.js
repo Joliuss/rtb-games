@@ -3,7 +3,7 @@ import { $, esc, icon, modal, closeModal } from '../ui.js';
 import { Table, AV, initial } from '../table.js';
 import { BACK } from '../clash/cards.js';
 import { cover, peekable, isHidden, showSwitch } from '../peek.js';
-import { ROLES, TEAMS, WOLVES } from './roles.js';
+import { ROLES, TEAMS, WOLVES, sorted } from './roles.js';
 import { roleSVG, roleFace } from './art.js';
 import { SKY } from './sky.js';
 import { callout, confetti, burst, center, shake, calm } from '../fx.js';
@@ -18,7 +18,8 @@ const small = matchMedia('(max-width: 899px) and (min-height: 561px)');
 
 export class WolfTable extends Table {
   centerHTML = `<div id="sky">${SKY}</div><div id="phase"><b></b><span></span></div><div id="news"></div>`;
-  dockHTML = `<div id="wf"><button id="wf-card" aria-label="ไพ่บทบาทของคุณ แตะเพื่อเปิดดู กดค้างเพื่อแง้ม"></button><div id="wf-text"></div><div id="wf-acts"></div></div>
+  dockHTML = `<div id="wf"><button id="wf-card" aria-label="ไพ่บทบาทของคุณ แตะเพื่อเปิดดู กดค้างเพื่อแง้ม"></button><div id="wf-text"></div><div id="wf-acts"></div><div id="wf-cast" role="group" aria-label="โรลในตานี้"></div></div>
+    <div id="wf-tip" role="tooltip" hidden></div>
     <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec"><span class="pub">ช่องลับ</span><span class="own"></span><i></i></button>${showSwitch()}</div>
     <div id="pack"></div>
     <div id="log" tabindex="0"><ol></ol><p class="veil">กดค้างเพื่ออ่าน</p></div>
@@ -41,6 +42,7 @@ export class WolfTable extends Table {
     peekable($('#wf-card'), { hold: 1.1, on: all });
     peekable($('#log'), { on: all });
     $('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { this.tab = b.dataset.tab; this.renderChat(); } };
+    this.bindCast();
     const f = $('#say'), i = f.firstElementChild;
     f.onsubmit = e => { e.preventDefault(); const text = i.value.trim(); if (!text) return; i.value = ''; this.emoji.close(); this.speak(text); };
     const typing = () => { if (small.matches && (this.emoji.open || document.activeElement === i)) document.body.dataset.typing = '1'; else delete document.body.dataset.typing; this.fit(); this.toEnd(); };
@@ -64,7 +66,8 @@ export class WolfTable extends Table {
     Object.assign(this, { picks: [], star: false, heal: false, lines: [], tab: 'day', unread: 0, secret: 0, builtFor: '', endAt: 0 });
     delete document.body.dataset.time;
     delete document.body.dataset.typing;
-    for (const id of ['wf-card', 'wf-text', 'wf-acts', 'news']) if ($('#' + id)) { $('#' + id).innerHTML = ''; delete $('#' + id).dataset.key; }
+    this.tip();
+    for (const id of ['wf-card', 'wf-text', 'wf-acts', 'wf-cast', 'news']) if ($('#' + id)) { $('#' + id).innerHTML = ''; delete $('#' + id).dataset.key; }
   }
   onHide() { this.render(); this.renderChat(); }
   showEmote() {}
@@ -81,7 +84,7 @@ export class WolfTable extends Table {
     document.body.dataset.time = TIME[v.phase];
     $('#table').dataset.phase = v.phase;
     const key = v.players.map(p => p.id).join();
-    if (this.builtFor !== key) { this.builtFor = key; this.buildSeats(); this.layout(); }
+    if (this.builtFor !== key) { this.builtFor = key; this.buildCast(); this.buildSeats(); this.layout(); }
     if (moved) {
       this.picks = v.me?.pick?.to || [];
       this.star = this.heal = false;
@@ -94,6 +97,49 @@ export class WolfTable extends Table {
     this.renderChat();
     if (moved) this.play(prev, first);
     if (v.phase === 'over') { if (!$('#modal').classList.contains('result')) { clearTimeout(this.resultT); this.resultT = setTimeout(() => this.onOver?.(), first ? 300 : 3200); } } else if (v.phase === 'reveal' && moved && v.me && !v.me.ok) this.openCard();
+  }
+
+  // ---------- แถบโรลในตานี้: บอกแค่ว่ามีอะไรบ้าง ไม่บอกว่าใครเป็น ----------
+  buildCast() {
+    const by = { w: 0, v: 1, s: 2 }, list = sorted(this.v.deck).sort((a, b) => by[ROLES[a[0]].team] - by[ROLES[b[0]].team]);
+    $('#wf-cast').innerHTML = `<span>โรลในตานี้</span>${list.map(([r, k]) => `<button class="t-${ROLES[r].team}" data-r="${r}" aria-label="${ROLES[r].name} ${k} คน" aria-describedby="wf-tip"><i>${roleFace(r)}</i><em>${ROLES[r].name}</em>${k > 1 ? `<b>×${k}</b>` : ''}</button>`).join('')}`;
+    $('#wf-cast').scrollLeft = 0;
+  }
+  bindCast() {
+    const c = $('#wf-cast'), at = e => e.target.closest('[data-r]');
+    let touch = false;
+    c.onpointerdown = e => { touch = e.pointerType !== 'mouse'; };
+    c.onpointerover = e => { if (e.pointerType === 'mouse') this.tip(at(e)); };
+    c.onpointerleave = e => { if (e.pointerType === 'mouse') this.tip(); };
+    c.onclick = e => { const b = at(e); if (b) this.tip(touch && this.tipOn === b ? null : b); };
+    c.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) this.tip(at(e)); });
+    c.addEventListener('focusout', () => this.tip());
+    c.onscroll = () => { if (this.tipOn && document.activeElement !== this.tipOn) this.tip(); };
+    if (this.tipBound) return;
+    this.tipBound = true;
+    addEventListener('pointerdown', e => { if (this.tipOn && !e.target.closest?.('#wf-cast')) this.tip(); }, true);
+    addEventListener('keydown', e => { if (e.key === 'Escape') this.tip(); });
+    addEventListener('resize', () => this.tip());
+  }
+  /** คำอธิบายโรลเหนือปุ่ม b (ไม่ส่งมา = ปิด) */
+  tip(b) {
+    const t = $('#wf-tip');
+    this.tipOn = b || null;
+    if (!t) return;
+    t.hidden = !b;
+    if (!b) return;
+    const r = ROLES[b.dataset.r], k = this.v.deck[b.dataset.r], q = b.getBoundingClientRect();
+    t.innerHTML = `<i>${roleSVG(b.dataset.r)}</i><div><b>${r.name}</b><small class="t-${r.team}">${TEAMS[r.team]} · ตานี้มี ${k} คน</small><p>${r.text}</p></div>`;
+    const w = t.offsetWidth, x = Math.max(8, Math.min(innerWidth - w - 8, q.left + q.width / 2 - w / 2));
+    t.style.left = x + 'px';
+    t.style.bottom = innerHeight - q.top + 11 + 'px';
+    t.style.setProperty('--at', Math.max(18, Math.min(w - 18, q.left + q.width / 2 - x)) + 'px');
+  }
+  /** ชื่อไม่พอสองแถว เหลือแต่รูป */
+  fitCast() {
+    const c = $('#wf-cast');
+    c.classList.remove('tiny');
+    if (getComputedStyle(c).flexWrap === 'wrap' && c.offsetHeight > 96) c.classList.add('tiny');
   }
 
   // ---------- กระดานผู้เล่น ----------
@@ -112,6 +158,7 @@ export class WolfTable extends Table {
   }
   /** เลือกจำนวนคอลัมน์ที่ทำให้ป้ายชื่อใหญ่ที่สุดโดยยังเห็นครบทุกคน */
   layout() {
+    this.fitCast();
     const felt = $('#felt'), n = this.v.players.length, W = felt.clientWidth - 16, H = felt.clientHeight - $('#phase').offsetHeight - 22, gap = 6;
     felt.classList.remove('ring');
     felt.dataset.crowd = n > 20 ? 'xl' : n > 12 ? 'l' : 'm';

@@ -11,13 +11,36 @@ export const alive = g => g.players.filter(p => p.alive);
 const wolves = g => alive(g).filter(isWolf);
 const team = p => ROLES[p.role].team;
 
-export function newGame(members, mode, opts) {
+/** ความซ้ำของการแจกครั้งนี้เทียบกับสองตาก่อน (ใหม่สุดอยู่หน้า) */
+function sameness(list, deck, past) {
+  let s = 0;
+  list.forEach((m, i) => (past[m.id] || []).forEach((r, ago) => {
+    const again = r === deck[i] ? (r === 'villager' ? 0.5 : 1.5) : WOLVES.includes(r) && WOLVES.includes(deck[i]) ? 1.5 : 0;
+    s += again / (ago + 1);
+  }));
+  return s;
+}
+/** สับไพ่แล้วเลี่ยงการได้บทเดิมติดกัน แต่ยังเป็นไปได้เสมอ จะได้เดาไม่ออกว่าคนนี้ไม่ใช่หมาป่าแน่ๆ */
+function deal(list, deck, past) {
+  if (!list.some(m => past[m.id]?.length)) return shuffle(deck);
+  const tries = Array.from({ length: 40 }, () => { const d = shuffle([...deck]); return [d, Math.exp(-sameness(list, d, past))]; });
+  let x = Math.random() * tries.reduce((a, t) => a + t[1], 0);
+  return (tries.find(t => (x -= t[1]) <= 0) || tries[0])[0];
+}
+/** จำบทของแต่ละคนไว้สองตาล่าสุด */
+export function remember(g, past = {}) {
+  const out = { ...past };
+  for (const p of g.players) out[p.id] = [p.was, ...(past[p.id] || [])].slice(0, 2);
+  return out;
+}
+
+export function newGame(members, mode, opts, past = {}) {
   const mod = opts.mod ? opts.host : null, list = members.filter(m => m.id !== mod), n = list.length;
   const set = opts.roles || recommend(n, mode), bad = problem(set, n);
   if (bad) throw new Error(bad);
-  const deck = Object.entries(set).flatMap(([r, k]) => Array(k).fill(r));
-  while (deck.length < n) deck.push('villager');
-  shuffle(deck);
+  const cards = Object.entries(set).flatMap(([r, k]) => Array(k).fill(r));
+  while (cards.length < n) cards.push('villager');
+  const deck = deal(list, cards, past);
   const count = {};
   for (const r of deck) count[r] = (count[r] || 0) + 1;
   const g = {
