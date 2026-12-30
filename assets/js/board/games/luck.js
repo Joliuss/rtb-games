@@ -1,58 +1,9 @@
-// เกมทอยเต๋าและเกมซ่อน: บันไดงู · ลูโด้ · ศึกทะเล
+// เกมทอยเต๋าและเกมซ่อน: ลูโด้ · ศึกทะเล
 import { grid, pawn, die, svg, range, INK, PAPER, PAPER2, TEAM, DARK } from '../geo.js';
 import { pick } from '../core.js';
 
 const roll = () => 1 + Math.floor(Math.random() * 6);
 const OFF = [[0, 0], [-0.2, -0.16], [0.2, -0.16], [-0.2, 0.2], [0.2, 0.2], [0, 0.02]];
-
-// ---------- บันไดงู ----------
-const JUMP = { 4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92, 27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 76: 58, 89: 53, 99: 41 };
-const cellOf = n => { const i = n - 1, r = Math.floor(i / 10), c = r % 2 ? 9 - i % 10 : i % 10; return [c + 0.68, 9 - r + 0.68]; };
-export const snakes = {
-  id: 'snakes', name: 'บันไดงู', min: 2, max: 6, best: '3–6', tone: 'forest', tap: 'กดทอยเต๋า',
-  text: 'ทอยเต๋าเดินไปให้ถึง 100 เจอบันไดขึ้น เจองูลง',
-  modes: { classic: { name: 'ต้นตำรับ', text: 'เต๋าลูกเดียว ได้ 6 ทอยอีก', points: ['เล่นได้ทุกวัย'] }, quick: { name: 'ด่วน', text: 'เต๋าสองลูก ได้แต้มคู่ทอยอีก', points: ['จบไวกว่าครึ่ง'] } },
-  init: (k, mode) => ({ turn: 0, k, two: mode === 'quick', at: Array(k).fill(0), dice: null, end: null }),
-  moves: () => [{ a: 'roll' }],
-  play(s) {
-    const p = s.turn, d = s.two ? [roll(), roll()] : [roll()], n = d.reduce((a, x) => a + x, 0), path = [], ev = [{ t: 'dice', v: d }];
-    let x = s.at[p];
-    for (let i = 0, up = 1; i < n; i++) { if (x === 100) up = -1; x += up; path.push('n' + x); }
-    ev.push({ t: 'move', id: 'k' + p, path });
-    if (JUMP[x]) { ev.push({ t: 'move', id: 'k' + p, path: ['n' + JUMP[x]], slide: true }, { t: 'say', text: JUMP[x] > x ? 'ขึ้นบันได!' : 'โดนงูกิน!', tone: JUMP[x] > x ? 'gold' : 'red' }); x = JUMP[x]; }
-    s.at[p] = x;
-    s.dice = d;
-    if (x === 100) s.end = { w: p, why: 'ถึง 100 ก่อน' };
-    else if (s.two ? d[0] !== d[1] : d[0] !== 6) s.turn = (p + 1) % s.k;
-    return ev;
-  },
-  bot: (s, l, m) => m[0],
-  acts: { roll: 'ทอยเต๋า' },
-  board() {
-    const b = grid(10, 10, { fill: PAPER, line: '#e5d3a4' }), tint = ['#ffe3a8', '#d3ecd9', '#d5e2fb', '#fbd9d3', PAPER], spots = { n0: [0.68, 9.68] };
-    let g = `<rect width="10.36" height="10.36" rx=".34" fill="${INK}"/>`, over = '';
-    for (let n = 1; n <= 100; n++) { const [x, y] = cellOf(n); spots['n' + n] = [x, y]; g += `<rect x="${x - 0.5}" y="${y - 0.5}" width="1.005" height="1.005" fill="${tint[(n * 3 + Math.floor((n - 1) / 10)) % 5]}"/><text x="${x - 0.42}" y="${y - 0.2}" font-size=".27" font-weight="600" fill="${INK}" fill-opacity=".62">${n}</text>`; }
-    for (const [a, z] of Object.entries(JUMP)) {
-      const [x1, y1] = cellOf(+a), [x2, y2] = cellOf(z), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
-      if (z > a) { over += `<g stroke="#a8661f" stroke-width=".1" stroke-linecap="round"><path d="M${x1 + nx * 0.2} ${y1 + ny * 0.2}L${x2 + nx * 0.2} ${y2 + ny * 0.2}M${x1 - nx * 0.2} ${y1 - ny * 0.2}L${x2 - nx * 0.2} ${y2 - ny * 0.2}"/>${range(Math.floor(L / 0.45)).slice(1).map(i => { const k = i * 0.45 / L; return `<path stroke="#d99a4e" d="M${x1 + dx * k + nx * 0.2} ${y1 + dy * k + ny * 0.2}L${x1 + dx * k - nx * 0.2} ${y1 + dy * k - ny * 0.2}"/>`; }).join('')}</g>`; } else {
-        const w = 0.42, col = ['#149c68', '#7b5bd6', '#d65a9b', '#1f9fb5'][+a % 4], q = (k, o) => `${(x1 + dx * k + nx * o).toFixed(2)} ${(y1 + dy * k + ny * o).toFixed(2)}`;
-        const d = `M${q(0, 0)}C${q(0.15, w)} ${q(0.25, w)} ${q(0.4, 0)}S${q(0.65, -w)} ${q(0.75, 0)}S${q(0.92, w * 0.7)} ${q(1, 0)}`;
-        over += `<path d="${d}" fill="none" stroke="${INK}" stroke-width=".25" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width=".17" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r=".21" fill="${col}" stroke="${INK}" stroke-width=".05"/><circle cx="${x1 - 0.07}" cy="${y1 - 0.05}" r=".045" fill="#fff"/><circle cx="${x1 + 0.07}" cy="${y1 - 0.05}" r=".045" fill="#fff"/>`;
-      }
-    }
-    return { w: 10.36, h: 10.36, svg: g + over, spots: { ...b.spots, ...spots } };
-  },
-  pieces: s => s.at.map((n, p) => { const same = s.at.map((x, i) => (x === n ? i : -1)).filter(i => i >= 0), o = same.length > 1 ? OFF[(same.indexOf(p) % 4) + 1] : OFF[0]; return { id: 'k' + p, at: 'n' + n, look: 'k' + p, svg: pawn(p), size: 0.78, dx: o[0], dy: o[1] - 0.06, cls: n ? '' : 'wait' }; }),
-  dice: s => s.dice,
-  score: (s, i) => s.at[i],
-  luck: true, soloBots: 3,
-  demo: { at: [38, 61, 24], k: 3 },
-  how: [
-    ['กดทอยเต๋า', 'ตัวเดินขยับเองตามแต้ม ทอยได้ 6 ได้ทอยอีก (โหมดด่วนต้องได้แต้มคู่)', null],
-    ['บันไดพาขึ้น งูพาลง', 'หยุดที่ตีนบันไดได้ขึ้นลัด หยุดที่หัวงูต้องไหลลงไปที่หาง', { at: [46, 5], k: 2 }],
-    ['ถึง 100 พอดีชนะ', 'ถ้าแต้มเกินจะเดินถอยกลับจาก 100', { at: [100, 88], k: 2 }],
-  ],
-};
 
 // ---------- ลูโด้ ----------
 const TRACK = (() => { const o = [], go = (r, c, dr, dc, n) => { for (let i = 0; i < n; i++) o.push([r + dr * i, c + dc * i]); }; go(6, 1, 0, 1, 5); go(5, 6, -1, 0, 6); go(0, 7, 0, 1, 1); go(0, 8, 1, 0, 6); go(6, 9, 0, 1, 6); go(7, 14, 0, 1, 1); go(8, 14, 0, -1, 6); go(9, 8, 1, 0, 6); go(14, 7, 0, 1, 1); go(14, 6, -1, 0, 6); go(8, 5, 0, -1, 6); go(7, 0, 0, 1, 1); go(6, 0, 0, 1, 1); return o; })();
