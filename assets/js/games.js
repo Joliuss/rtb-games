@@ -4,7 +4,9 @@ import clash from './clash/rules.js';
 import pokdeng from './pokdeng/rules.js';
 import wolf from './wolf/rules.js';
 import coup from './coup/rules.js';
+import { BOARDS } from './board/index.js';
+import { boardRules } from './board/core.js';
 
 export const MAX_PLAYERS = 30;
-export const RULES = { clash, pokdeng, wolf, coup };
+export const RULES = { clash, pokdeng, wolf, coup, ...Object.fromEntries(BOARDS.map(L => [L.id, boardRules(L)])) };
 export const rulesOf = id => RULES[id] || clash;

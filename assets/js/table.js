@@ -101,7 +101,7 @@ export class Table {
   // ---------- เวลา ----------
   runTimer(bar, left, total) {
     document.querySelectorAll('#table .tm i').forEach(i => i.getAnimations().forEach(a => a.cancel()));
-    if (left) bar?.animate([{ transform: `scaleX(${left / Math.max(left, total)})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards' });
+    if (left) for (const b of [bar].flat().filter(Boolean)) b.animate([{ transform: `scaleX(${left / Math.max(left, total)})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards' });
   }
 
   // ---------- ข้อความ ----------

@@ -4,6 +4,8 @@ import clash from './clash/info.js';
 import pokdeng from './pokdeng/info.js';
 import wolf from './wolf/info.js';
 import coup from './coup/info.js';
+import { BOARDS } from './board/index.js';
+import { boardInfo } from './board/info.js';
 import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './room.js';
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
@@ -13,7 +15,7 @@ import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
-const GAMES = { clash, pokdeng, wolf, coup };
+const GAMES = { clash, pokdeng, wolf, coup, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])) };
 if (onClaude()) for (const id in GAMES) if (!rulesOf(id).codec) delete GAMES[id]; // เว็บ Claude ส่งข้อมูลได้จำกัด เล่นได้เฉพาะเกมที่ย่อข้อมูลแล้ว
 
 let room = null, lobby = null, G = clash, mode = 'classic', table = null;
@@ -29,10 +31,10 @@ const fan = art => `<span class="mini">${art.map((c, i) => `<i style="--i:${i - 
 // ชั้นเกม: เลือกหมวดและจำนวนคนได้
 const CATS = { card: 'ไพ่และดวง', bluff: 'หลอกและจับโกหก', board: 'เกมกระดาน', quiz: 'ปริศนาและความจำ', tap: 'แตะและจังหวะ' };
 const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–6 คน', 3, 6], ['7', '7–12 คน', 7, 12], ['13', '13 คนขึ้นไป', 13, 30]];
-const SOON = ['เกมกระดาน', 'เกมจับคู่'];
+const SOON = ['เกมปริศนา', 'เกมแตะไว'];
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
-const gameCard = g => `<button class="game ${g.id}" data-game="${g.id}">
+const gameCard = g => `<button class="game ${g.id} ${g.board ? `board t-${g.tone}` : ''}" data-game="${g.id}">
   ${fan(g.art)}<span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${icon('people')}${people(g)}${g.best ? `<i>สนุกสุด ${g.best} คน</i>` : ''}</small></span></button>`;
 function paintShelf() {
   const all = Object.values(GAMES), [, , lo, hi] = HEADS.find(h => h[0] === pick.heads);
@@ -42,8 +44,8 @@ function paintShelf() {
   $('#cats').innerHTML = [['', 'ทุกหมวด'], ...cats.map(c => [c, CATS[c]])].map(([c, t]) => chip('cat', c, t, pick.cat === c)).join('');
   $('#heads').innerHTML = HEADS.map(h => chip('heads', h[0], h[1], pick.heads === h[0])).join('');
   const list = cats.filter(c => !pick.cat || pick.cat === c).map(c => [c, all.filter(g => g.cat === c && fits(g))]).filter(x => x[1].length);
-  const soon = SOON.length ? `<div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div>` : '';
-  $('#games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games">${gs.map(gameCard).join('')}${i === list.length - 1 ? soon : ''}</div></section>`).join('')
+  const soon = SOON.length ? `<div class="games"><div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div></div>` : '';
+  $('#games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games ${c === 'board' ? c : ''}">${gs.map(gameCard).join('')}</div></section>`).join('') + (list.length ? soon : '')
     || '<p class="none">ยังไม่มีเกมในหมวดนี้สำหรับจำนวนคนที่เลือก ลองเปลี่ยนจำนวนคนดู</p>';
 }
 paintShelf();
@@ -54,6 +56,8 @@ function setGame(id) {
   const saved = local.get('rtb.mode.' + G.id);
   mode = G.modes[saved] ? saved : Object.keys(G.modes)[0];
   document.body.dataset.game = G.id;
+  document.body.dataset.cat = G.cat;
+  document.body.dataset.tone = G.tone || '';
   document.body.dataset.mode = mode;
   document.querySelectorAll('.game-logo').forEach(el => { el.innerHTML = `RTB<i>${G.logo}</i>`; });
   $('#menu-modes').innerHTML = modeCards(mode);
@@ -67,7 +71,7 @@ function useTable() {
   paintHide();
 }
 function goHome() {
-  delete document.body.dataset.game;
+  for (const k of ['game', 'cat', 'tone']) delete document.body.dataset[k];
   delete document.body.dataset.mode;
   show('home');
 }
@@ -76,7 +80,7 @@ function goHome() {
 const guide = (g, m) => `<div class="g-head">${fan(g.art)}<div><h1>วิธีเล่น ${g.name}</h1><p>${g.lead}</p></div></div>
   <ol class="g-steps">${g.steps.map(s => `<li><div class="g-pic">${s.pic.map((c, i) => `<i style="--i:${i - (s.pic.length - 1) / 2}">${c}</i>`).join('')}</div><div><h2>${s.h}</h2><p>${s.p}</p></div></li>`).join('')}</ol>
   <div class="g-more">${g.more(m)}</div>
-  <p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ ถ้าไม่มีใครมองจอ เปิดโชว์ตลอดไว้ได้เลย ไม่ต้องกดค้าง</span>${showSwitch()}</p>`;
+  ${g.board ? '' : `<p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ ถ้าไม่มีใครมองจอ เปิดโชว์ตลอดไว้ได้เลย ไม่ต้องกดค้าง</span>${showSwitch()}</p>`}`;
 /** เลือกเกมจากหน้าแรก: อ่านวิธีเล่นก่อน แล้วค่อยกดพร้อม */
 function openGame(id) {
   setGame(id);
@@ -119,7 +123,7 @@ const setURL = code => { if (codeFromURL() !== code) location.replace(code ? '#r
 
 // ---------- โหมด ----------
 function modeCards(sel, disabled) {
-  return Object.entries(G.modes).map(([k, m]) => `<button class="mode ${k}" role="radio" aria-checked="${k === sel}" data-mode-pick="${k}" ${disabled ? 'disabled' : ''}>
+  return Object.entries(G.modes).map(([k, m]) => `<button class="mode ${G.board ? '' : k}" role="radio" aria-checked="${k === sel}" data-mode-pick="${k}" ${disabled ? 'disabled' : ''}>
     ${fan(m.art)}
     <span class="mode-t"><b>${m.name}</b><span>${m.text}</span><span class="pts">${m.points.map(p => `<span>${p}</span>`).join('')}</span></span></button>`).join('');
 }
@@ -234,8 +238,9 @@ function renderLobby() {
   $('#lobby-modes').innerHTML = modeCards(lobby.mode, !isHost);
   const seg = (k, label, list) => `<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-opt="${k}" data-val="${v}" aria-pressed="${opts[k] === v}" ${isHost ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
   $('#lobby-opts').innerHTML = G.options(lobby.mode).map(([k, label, list]) => seg(k, label, list)).join('') + (G.lobby?.(lobby, isHost) || '');
-  $('#count').textContent = `${members.length}/${G.max}`;
-  $('#bot-btns').innerHTML = isHost ? `<button class="btn paper sm" data-bots="1" ${members.length >= G.max ? 'disabled' : ''}>เพิ่มบอท</button><button class="btn paper sm" data-bots="5" ${members.length >= G.max ? 'disabled' : ''}>เพิ่ม 5</button>` : '';
+  const cap = G.room || G.max;
+  $('#count').textContent = `${members.length}/${cap}`;
+  $('#bot-btns').innerHTML = isHost ? `<button class="btn paper sm" data-bots="1" ${members.length >= cap ? 'disabled' : ''}>เพิ่มบอท</button><button class="btn paper sm" data-bots="5" ${members.length >= cap ? 'disabled' : ''}>เพิ่ม 5</button>` : '';
   const ul = $('#people'), old = new Set([...ul.children].map(x => x.dataset.id));
   ul.innerHTML = members.map(m => `<li data-id="${m.id}" class="${old.has(m.id) ? '' : 'new'} ${m.online || m.bot ? '' : 'away'}">
     <span class="who">${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<b>${esc(m.name)}</b>${m.id === you ? '<em>คุณ</em>' : ''}</span>
@@ -243,7 +248,7 @@ function renderLobby() {
     ${isHost && m.id !== you ? `<button class="x" data-kick="${m.id}" aria-label="นำ ${esc(m.name)} ออก">${icon('x')}</button>` : ''}</li>`).join('');
   const min = rulesOf(G.id).min(lobby.mode, opts), few = members.length < min, bad = !few && G.block?.(lobby), slow = members.filter(m => !m.ready && m.online).length, me = members.find(m => m.id === you);
   $('#lobby-cta').innerHTML = isHost
-    ? `<button class="btn gold big" data-do="start" ${few || bad ? 'disabled' : ''}>${few ? `รอผู้เล่นอีก ${min - members.length} คน` : bad ? 'ตัวละครยังไม่ลงตัว' : `เริ่มเกม ${members.length} คน`}</button>${slow && !few ? `<small>อีก ${slow} คนยังอ่านวิธีเล่นอยู่</small>` : ''}`
+    ? `<button class="btn gold big" data-do="start" ${few || bad ? 'disabled' : ''}>${few ? `รอผู้เล่นอีก ${min - members.length} คน` : bad ? 'ตัวละครยังไม่ลงตัว' : `เริ่มเกม ${Math.min(members.length, G.max)} คน`}</button>${slow && !few ? `<small>อีก ${slow} คนยังอ่านวิธีเล่นอยู่</small>` : ''}`
     : lobby.playing ? '<p>รอบนี้เริ่มไปแล้ว รอรอบถัดไป</p>'
       : me?.ready ? `<p class="ok">${icon('check')}คุณพร้อมแล้ว รอเจ้าของห้องกดเริ่มเกม</p>` : '<button class="btn gold big" data-do="read">ดูวิธีเล่นแล้วกดพร้อม</button>';
 }
