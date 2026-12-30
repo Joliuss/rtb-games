@@ -2,7 +2,7 @@
 import { $, esc, icon, closeModal } from '../ui.js';
 import { Table } from '../table.js';
 import { BACK, INK } from '../clash/cards.js';
-import { cover, peekable, isHidden } from '../peek.js';
+import { cover, peekable, isHidden, showSwitch } from '../peek.js';
 import { read, MIN_BET, MAX_BET, HOUSE } from './engine.js';
 import { cardSVG, cardName, miniCard, chipSVG, chipFly } from './cards.js';
 import { fly, burst, confetti, callout, floatText, shake, center, calm } from '../fx.js';
@@ -183,7 +183,7 @@ export class PokTable extends Table {
     const bar = box.querySelector('.tm');
     box.dataset.key = key;
     box.innerHTML = `<div class="me-tag ${this.acting ? 'on' : ''}"><b>${esc(me.name)}</b><span class="${chips < 0 ? 'hot' : ''}">${num(chips)} ชิป</span></div>
-      <div class="acts">${me.bet ? `<span class="my-bet">${chipSVG(0)}<span>ลง <b>${num(me.bet)}</b></span></span>` : ''}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div>`;
+      <div class="acts">${me.bet ? `<span class="my-bet">${chipSVG(0)}<span>ลง <b>${num(me.bet)}</b></span></span>` : ''}${showSwitch()}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div>`;
     box.append(bar || Object.assign(document.createElement('i'), { className: 'tm', innerHTML: '<i></i>' }));
   }
 

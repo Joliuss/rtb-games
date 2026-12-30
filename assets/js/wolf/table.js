@@ -2,7 +2,7 @@
 import { $, esc, icon, modal, closeModal } from '../ui.js';
 import { Table, AV, initial } from '../table.js';
 import { BACK } from '../clash/cards.js';
-import { cover, peekable, isHidden } from '../peek.js';
+import { cover, peekable, isHidden, showSwitch } from '../peek.js';
 import { ROLES, TEAMS } from './roles.js';
 import { roleSVG, roleFace } from './art.js';
 import { SKY } from './sky.js';
@@ -17,7 +17,7 @@ const small = matchMedia('(max-width: 899px) and (min-height: 561px)');
 export class WolfTable extends Table {
   centerHTML = `<div id="sky">${SKY}</div><div id="phase"><b></b><span></span></div><div id="news"></div>`;
   dockHTML = `<div id="wf"><button id="wf-card" aria-label="ไพ่บทบาทของคุณ แตะเพื่อเปิดดู กดค้างเพื่อแง้ม"></button><div id="wf-text"></div><div id="wf-acts"></div></div>
-    <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec">โน้ตลับ</button></div>
+    <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec">โน้ตลับ</button>${showSwitch()}</div>
     <div id="log" tabindex="0"><ol></ol><p class="veil">กดค้างเพื่ออ่าน</p></div>
     <form id="say"><input maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="พิมพ์ข้อความ"><button class="btn gold sm" aria-label="ส่ง">${icon('send')}</button></form></section>`;
   picks = [];
@@ -343,9 +343,9 @@ export class WolfTable extends Table {
   renderChat() {
     const { v } = this, me = v.me, night = v.phase === 'night' || v.phase === 'witch', sec = this.tab === 'sec', log = $('#log'), ol = log.firstElementChild;
     if (this.tab === 'day') this.unread = 0;
-    document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === this.tab; b.setAttribute('aria-selected', on); });
+    document.querySelectorAll('.tabs [role=tab]').forEach(b => { const on = b.dataset.tab === this.tab; b.setAttribute('aria-selected', on); });
     $('.tabs i').textContent = this.unread || '';
-    const ghost = me && !me.alive && v.phase !== 'over', tabs = document.querySelectorAll('.tabs button')[1], label = ghost ? 'คนตาย' : 'โน้ตลับ';
+    const ghost = me && !me.alive && v.phase !== 'over', tabs = $('[data-tab=sec]'), label = ghost ? 'คนตาย' : 'โน้ตลับ';
     if (tabs.textContent !== label) tabs.textContent = label;
     $('#chat').classList.toggle('sec', sec && !(ghost && v.opts.open));
     const list = this.lines.filter(x => this.isSec(x) === sec || v.isMod && !sec), key = this.tab + list.length + (list.at(-1)?.i || '') + v.phase;

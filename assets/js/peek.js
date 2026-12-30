@@ -5,6 +5,8 @@ import { local } from './store.js';
 import { sfx } from './sound.js';
 
 export const cover = (back = BACK) => `<i class="pk-c">${back}</i><i class="pk-f"></i>`;
+/** สวิตช์ข้างไพ่: เปิดค้างไว้ตลอด จำค่าไว้ใช้ทุกเกมทุกรอบ (app.js เป็นคนรับคลิกและวาดสถานะ) */
+export const showSwitch = () => `<button class="show-all" role="switch" data-do="hide" data-nopeek aria-checked="${!isHidden()}"><i></i>โชว์ตลอด</button>`;
 export const isHidden = () => document.body.dataset.hide === '1';
 
 const paint = on => { if (on) document.body.dataset.hide = '1'; else delete document.body.dataset.hide; };

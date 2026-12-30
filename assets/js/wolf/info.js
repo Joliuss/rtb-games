@@ -106,4 +106,3 @@ export default {
     };
   },
 };
-export { WOLVES, icon };

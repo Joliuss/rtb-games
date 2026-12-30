@@ -7,7 +7,7 @@ import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './room.js'
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
 import { onClaude, watchRooms } from './net-claude.js';
-import { isHidden, toggleHide } from './peek.js';
+import { isHidden, toggleHide, showSwitch } from './peek.js';
 import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
 
@@ -63,6 +63,7 @@ function useTable() {
   table?.reset();
   table = t;
   table.mount();
+  paintHide();
 }
 function goHome() {
   delete document.body.dataset.game;
@@ -74,7 +75,7 @@ function goHome() {
 const guide = (g, m) => `<div class="g-head">${fan(g.art)}<div><h1>วิธีเล่น ${g.name}</h1><p>${g.lead}</p></div></div>
   <ol class="g-steps">${g.steps.map(s => `<li><div class="g-pic">${s.pic.map((c, i) => `<i style="--i:${i - (s.pic.length - 1) / 2}">${c}</i>`).join('')}</div><div><h2>${s.h}</h2><p>${s.p}</p></div></li>`).join('')}</ol>
   <div class="g-more">${g.more(m)}</div>
-  <p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ อยากเปิดค้างไว้กดรูปตาที่มุมบนของโต๊ะ</span></p>`;
+  <p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ ถ้าไม่มีใครมองจอ เปิดโชว์ตลอดไว้ได้เลย ไม่ต้องกดค้าง</span>${showSwitch()}</p>`;
 /** เลือกเกมจากหน้าแรก: อ่านวิธีเล่นก่อน แล้วค่อยกดพร้อม */
 function openGame(id) {
   setGame(id);
@@ -281,12 +282,13 @@ const DO = {
   ready: () => show('menu'),
   read: () => askReady(true),
   mute: () => { paintMute(toggleMute()); },
-  hide: () => { const on = toggleHide(); paintHide(); toast(on ? 'คว่ำไพ่แล้ว กดค้างเพื่อแง้มดู' : 'เปิดไพ่ค้างไว้ คนข้างๆ อาจเห็น'); if (table?.v) table.onHide?.(); },
+  hide: () => { const on = toggleHide(); paintHide(); toast(on ? 'คว่ำไพ่แล้ว กดค้างเพื่อแง้มดู' : 'โชว์ไพ่ตลอดทุกเกม ระวังคนข้างๆ มองจอ'); if (table?.v) table.onHide?.(); },
 };
 function paintHide() {
-  const b = $('[data-do=hide]'), on = isHidden();
+  const b = $('.icon-btn[data-do=hide]'), on = isHidden();
   b.querySelector('use').setAttribute('href', on ? '#u-hide' : '#u-eye');
   b.setAttribute('aria-label', on ? 'เปิดไพ่ค้างไว้' : 'คว่ำไพ่กันคนมอง');
+  document.querySelectorAll('.show-all').forEach(x => x.setAttribute('aria-checked', !on));
 }
 paintHide();
 function paintMute(m = isMuted()) { document.querySelectorAll('[data-do=mute] use').forEach(u => u.setAttribute('href', m ? '#u-mute' : '#u-sound')); }

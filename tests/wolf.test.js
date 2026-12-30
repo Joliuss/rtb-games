@@ -66,7 +66,7 @@ test('นายพรานตายแล้วได้ยิง คู่ร�
 });
 test('คู่รักคนละฝั่งเหลือสองคน คู่รักชนะ', () => {
   const g = table(['wolf', 'cupid', 'villager', 'villager', 'villager']);
-  act(g, 'p2', 'p1', 'p3'); night(g);
+  act(g, 'p2', 'p1', 'p3'); act(g, 'p1', 'p2'); night(g); // ถ้าฝูงไม่เลือก เกมจะสุ่มเหยื่อ อาจโดนคู่รัก
   for (const id of ['p2', 'p4', 'p5']) byId(g, id).alive = false;
   tick(g); assert.equal(g.win, 'love'); assert.deepEqual(g.winners.sort(), ['p1', 'p3']);
 });

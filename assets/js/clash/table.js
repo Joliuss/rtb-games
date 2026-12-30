@@ -1,7 +1,7 @@
 // โต๊ะเกม: วาดสถานะจาก view และเล่นแอนิเมชันจาก event
 import { $, esc, icon, modal, closeModal } from '../ui.js';
 import { Table } from '../table.js';
-import { cover, peekable, isHidden } from '../peek.js';
+import { cover, peekable, isHidden, showSwitch } from '../peek.js';
 import { cardSVG, cardName, BACK, SUIT, PAPER } from './cards.js';
 import { fly, burst, confetti, callout, floatText, shake, center } from '../fx.js';
 import { sfx } from '../sound.js';
@@ -13,7 +13,7 @@ const CENTER = `<div id="orbit" aria-hidden="true"><svg viewBox="0 0 200 200"><g
 
 export class ClashTable extends Table {
   centerHTML = CENTER;
-  dockHTML = '<div id="me"></div><div id="hand" role="group" aria-label="การ์ดในมือ"></div><p class="peek-tip">กดค้างที่การ์ดเพื่อแง้มดู</p>';
+  dockHTML = `<div id="me"></div><div id="hand" role="group" aria-label="การ์ดในมือ"></div><p class="peek-tip">กดค้างที่การ์ดเพื่อแง้มดู</p>`;
   cards = new Map();
   picked = null;
 
@@ -215,7 +215,7 @@ export class ClashTable extends Table {
     const key = b.join('') + me.n + me.out + this.mine;
     if (box.dataset.key === key && box.firstChild) return;
     box.dataset.key = key;
-    box.innerHTML = `<div class="me-tag ${this.mine ? 'on' : ''}"><b>${esc(me.name)}</b><span>${me.out ? 'ตกรอบ' : `${me.n}${warn} ใบ`}</span></div><div class="acts">${b.join('')}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div><i class="tm"><i></i></i>`;
+    box.innerHTML = `<div class="me-tag ${this.mine ? 'on' : ''}"><b>${esc(me.name)}</b><span>${me.out ? 'ตกรอบ' : `${me.n}${warn} ใบ`}</span></div><div class="acts">${b.join('')}${showSwitch()}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div><i class="tm"><i></i></i>`;
   }
   renderTimer(left) {
     const { v } = this, mine = v.turn === v.you;
