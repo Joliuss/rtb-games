@@ -39,6 +39,7 @@ export class HostRoom {
   game = null;
   nextPid = 1;
   past = {}; // สิ่งที่แต่ละคนได้ในตาก่อนๆ (เกมที่แจกบทบาทใช้เลี่ยงการได้ซ้ำ) อยู่ที่เครื่องเจ้าของห้องเท่านั้น
+  kept = {}; // โหมดและตัวเลือกของเกมที่เคยเปิดในห้องนี้ เปลี่ยนกลับมาแล้วไม่ต้องตั้งใหม่
   timer = null;
   sideTimers = new Set();
   deadline = 0;
@@ -75,8 +76,8 @@ export class HostRoom {
   }
 
   save() {
-    const { code, members, gameId, mode, opts, game, nextPid, past, meId, online } = this;
-    session.set(SAVE_KEY, JSON.stringify({ at: Date.now(), online, data: { code, members, gameId, mode, opts, game, nextPid, past, meId } }));
+    const { code, members, gameId, mode, opts, game, nextPid, past, kept, meId, online } = this;
+    session.set(SAVE_KEY, JSON.stringify({ at: Date.now(), online, data: { code, members, gameId, mode, opts, game, nextPid, past, kept, meId } }));
   }
 
   addMember(m) {
@@ -93,7 +94,7 @@ export class HostRoom {
     who.seen = Date.now();
     if (m.t === 'act') this.act(who, m.a);
     else if (m.t === 'emote') this.emoteFrom(who, m.e);
-    else if (m.t === 'ready') { if (!who.ready) { who.ready = true; this.sync(); } }
+    else if (m.t === 'ready') this.setReady(who, m.g);
     else if (m.t === 'mic') this.setMic(who, !!m.on);
     else if (m.t === 'name') this.setName(who, m);
     else if (m.t === 'leave') { this.net.close(cid); this.remove(who); }
@@ -273,6 +274,23 @@ export class HostRoom {
     this.sync();
   }
   setMode(mode) { this.mode = mode; if (this.opts.roles) this.opts = { ...this.opts, roles: null }; this.sync(); }
+  setReady(who, g = this.gameId) {
+    if (who.ready || g !== this.gameId) return; // อ่านวิธีเล่นของเกมก่อนอยู่ แล้วเจ้าของห้องเปลี่ยนเกมพอดี
+    who.ready = true;
+    who.read = [...(who.read || []), g];
+    this.sync();
+  }
+  /** เปลี่ยนเกมในล็อบบี้: ทุกคนอยู่ครบ ต้องกดพร้อมใหม่เฉพาะเกมที่ยังไม่เคยอ่านวิธีเล่นในห้องนี้ */
+  setGame(id, mode) {
+    if (this.game || id === this.gameId || rulesOf(id).id !== id) return;
+    this.kept[this.gameId] = { mode: this.mode, opts: this.opts };
+    const old = this.kept[id];
+    this.gameId = id;
+    this.mode = old?.mode || (this.rules.modes.includes(mode) ? mode : this.rules.modes[0]);
+    this.opts = old?.opts || { ...this.rules.defaults };
+    for (const m of this.members) { m.king = false; m.ready = m.id === this.meId || !!m.read?.includes(id); }
+    this.sync();
+  }
   setOpt(k, v) { this.opts = { ...this.opts, [k]: v }; this.sync(); }
   addBots(n) {
     for (let i = 0; i < n && this.members.length < this.max; i++) {
@@ -393,7 +411,7 @@ export class GuestRoom {
     }
     if (!this.gone) { this.leave(true); this.on({ t: 'bye', why: 'ต่อกลับเข้าห้องไม่ได้ เจ้าของห้องอาจปิดห้องไปแล้ว' }); }
   }
-  ready() { this.net?.send({ t: 'ready' }); }
+  ready(g) { this.net?.send({ t: 'ready', g }); }
   send(a) { this.net?.send({ t: 'act', a }); }
   emote(e) { this.net?.send({ t: 'emote', e }); }
   mic(on) { this.net?.send({ t: 'mic', on }); }

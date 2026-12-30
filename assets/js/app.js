@@ -42,18 +42,22 @@ const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเ�
 const SOON = ['เกมปริศนา', 'เกมแตะไว'];
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
-const gameCard = g => `<button class="game ${g.id} ${g.board ? `board t-${g.tone}` : ''}" data-game="${g.id}">
-  ${fan(g.art)}<span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${icon('people')}${people(g)}${g.best ? `<i>สนุกสุด ${g.best} คน</i>` : ''}</small></span></button>`;
-function paintShelf() {
+/** here = จำนวนคนในห้อง เมื่อเปิดชั้นเกมจากล็อบบี้ */
+const gameNote = (g, here) => (!here ? g.best && `สนุกสุด ${g.best} คน` : g.id === G.id ? 'เปิดอยู่ตอนนี้' : here < g.min ? `ขาดอีก ${g.min - here} คน` : here > g.max ? `ผลัดกันเล่นทีละ ${g.max} คน` : 'ครบคนแล้ว');
+const gameCard = (g, here) => `<button class="game ${g.id} ${g.board ? `board t-${g.tone}` : ''}" data-game="${g.id}" ${here && g.id === G.id ? 'disabled' : ''}>
+  ${fan(g.art)}<span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${icon('people')}${people(g)}${gameNote(g, here) ? `<i>${gameNote(g, here)}</i>` : ''}</small></span></button>`;
+let shelfHere = 0; // เปิดชั้นเกมอยู่ในล็อบบี้ที่มีกี่คน (0 = หน้าแรก)
+function paintShelf(here = 0) {
+  const at = here ? '#modal .pick-' : '#';
   const all = Object.values(GAMES), [, , lo, hi] = HEADS.find(h => h[0] === pick.heads);
   const fits = g => (hi === 1 ? g.solo !== false : g.max >= lo && g.min <= hi);
   const cats = Object.keys(CATS).filter(c => all.some(g => g.cat === c));
   const chip = (k, v, t, on) => `<button class="chip" data-${k}="${v}" aria-pressed="${on}">${t}</button>`;
-  $('#cats').innerHTML = [['', 'ทุกหมวด'], ...cats.map(c => [c, CATS[c]])].map(([c, t]) => chip('cat', c, t, pick.cat === c)).join('');
-  $('#heads').innerHTML = HEADS.map(h => chip('heads', h[0], h[1], pick.heads === h[0])).join('');
+  $(at + 'cats').innerHTML = [['', 'ทุกหมวด'], ...cats.map(c => [c, CATS[c]])].map(([c, t]) => chip('cat', c, t, pick.cat === c)).join('');
+  $(at + 'heads').innerHTML = HEADS.map(h => chip('heads', h[0], h[1], pick.heads === h[0])).join('');
   const list = cats.filter(c => !pick.cat || pick.cat === c).map(c => [c, all.filter(g => g.cat === c && fits(g))]).filter(x => x[1].length);
-  const soon = SOON.length ? `<div class="games"><div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div></div>` : '';
-  $('#games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games ${c === 'board' ? c : ''}">${gs.map(gameCard).join('')}</div></section>`).join('') + (list.length ? soon : '')
+  const soon = SOON.length && !here ? `<div class="games"><div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div></div>` : '';
+  $(at + 'games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games ${c === 'board' ? c : ''}">${gs.map(g => gameCard(g, here)).join('')}</div></section>`).join('') + (list.length ? soon : '')
     || '<p class="none">ยังไม่มีเกมในหมวดนี้สำหรับจำนวนคนที่เลือก ลองเปลี่ยนจำนวนคนดู</p>';
 }
 paintShelf();
@@ -104,13 +108,15 @@ function rules() {
 let reading = false, waved = false;
 async function askReady(again) {
   if (busy || reading || !room || room.isHost || (waved && !again)) return;
+  const g = G.id;
   const me = lobby?.members.find(m => m.id === lobby.you);
   if (!me || me.ready) return;
   reading = waved = true;
   const late = lobby.playing && !G.board; // เข้ามาตอนเล่นกันอยู่: ได้ดูก่อน รอบหน้าลงเล่น
   const v = await modal(`<div class="guide">${late ? `<p class="late-note">${icon('eye')}<span><b>เกมเริ่มไปแล้ว คุณเข้าไปเป็นคนดูก่อน</b> เห็นได้ทุกอย่าง แต่กดอะไรในเกมไม่ได้ ${lobby.members.length > G.max ? 'แล้วผลัดกันลงเล่นรอบถัดไป' : 'รอบหน้าได้เล่นเลย'}</span></p>` : ''}${guide(G, lobby.mode)}</div><div class="row stick"><button class="btn gold big" data-v="1">${late ? 'เข้าไปดูเกม' : 'พร้อมเล่น'}</button></div>`, { cls: 'wide', lock: true });
+  if (g !== G.id) return; // เจ้าของห้องเปลี่ยนเกมระหว่างอ่าน หน้าต่างของเกมใหม่ขึ้นแทนแล้ว
   reading = false;
-  if (v) room?.ready();
+  if (v) room?.ready(g);
 }
 
 function needName() {
@@ -205,6 +211,63 @@ function leaveNow() {
   delete document.body.dataset.colour;
   show('menu');
 }
+/** ย้ายไปอีกห้อง: ต่อห้องใหม่ให้ติดก่อนค่อยออกจากห้องนี้ ถ้าเข้าไม่ได้ก็ยังอยู่ที่เดิม */
+async function hop(make, text) {
+  if (busy) return;
+  busy = true;
+  const wait = [], old = room;
+  let on = m => { wait.push(m); got(); }, got = () => {}, r;
+  modal(`<div class="loading"><div class="spin">${BACK}</div><h2>${text}</h2></div>`, { lock: true });
+  try {
+    r = make(m => on(m));
+    await r.open(true);
+    const first = () => wait.find(m => m.t === 'lobby' || m.t === 'bye');
+    if (!first()) await new Promise((ok, no) => { got = () => first() && ok(); setTimeout(() => no({ type: 'timeout' }), 9000); });
+    if (first().t === 'bye') throw { bye: first().why };
+  } catch (e) {
+    r?.leave(true);
+    closeModal();
+    toast(`${e.bye || netError(e)}${room ? ' ยังอยู่ห้องเดิม' : ''}`, true);
+    return;
+  } finally { busy = false; }
+  leaveVoice();
+  if (room === old) old?.leave();
+  table?.reset();
+  closeModal();
+  room = r; lobby = null; waved = reading = false;
+  if (r.isHost) session.del('rtb.joined'); else session.set('rtb.joined', r.code);
+  on = onMsg;
+  wait.forEach(onMsg);
+}
+async function hopSheet() {
+  const host = room?.isHost && room.online, more = host && lobby.members.some(m => !m.bot && m.id !== lobby.you);
+  const done = modal(`<h2>ย้ายห้อง</h2><p>ใส่รหัสห้องที่จะไป ถ้าเข้าไม่ได้ คุณจะยังอยู่ห้องเดิม</p>${more ? '<p class="warn">คุณเป็นเจ้าของห้อง ถ้าย้ายไป ห้องนี้จะปิดและเพื่อนทุกคนจะหลุด</p>' : ''}
+    <form class="join"><label class="sr" for="hop-code">รหัสห้อง</label><div><input id="hop-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC23" enterkeyhint="go"><button class="btn gold">เข้าห้อง</button></div></form>
+    <div class="row">${host ? '' : '<button class="btn paper" data-v="new">สร้างห้องใหม่</button>'}<button class="btn paper" data-v="">อยู่ที่เดิม</button></div>`, { cls: 'hop' });
+  const i = $('#hop-code');
+  i.addEventListener('input', () => { i.value = cleanCode(i.value); });
+  i.form.addEventListener('submit', e => {
+    e.preventDefault();
+    const c = cleanCode(i.value);
+    if (c.length !== 5) toast('รหัสห้องมี 5 ตัว', true); else if (c === lobby?.code) toast('คุณอยู่ห้องนี้อยู่แล้ว', true); else closeModal('go' + c);
+  });
+  i.focus();
+  const v = await done, n = cleanName(nameInput.value) || 'ผู้เล่น';
+  if (v === 'new') hop(on => new HostRoom(n, on, { game: G.id, mode: lobby?.mode, real: realName() }), 'กำลังเปิดห้อง…');
+  else if (v) hop(on => new GuestRoom(v.slice(2), n, on, realName()), `กำลังย้ายไปห้อง ${v.slice(2)}…`);
+}
+/** เปลี่ยนเกมโดยทุกคนอยู่ห้องเดิม (เจ้าของห้องเท่านั้น) */
+async function swapGame() {
+  shelfHere = lobby.members.length;
+  pick.cat = pick.heads = '';
+  const done = modal(`<h2>เปลี่ยนเกม</h2><p>ทุกคนอยู่ห้องเดิม ไม่ต้องส่งลิงก์ใหม่</p><div class="chips-row pick-cats" role="group" aria-label="หมวดเกม"></div><div class="chips-row small pick-heads" role="group" aria-label="จำนวนคน"></div><div class="pick-games"></div>
+    <div class="row stick"><button class="btn paper" data-v="">ไม่เปลี่ยน</button></div>`, { cls: 'wide pick' });
+  paintShelf(shelfHere);
+  const id = await done;
+  shelfHere = 0;
+  pick.cat = pick.heads = '';
+  if (id) room?.setGame?.(id, local.get('rtb.mode.' + id));
+}
 async function leave() {
   const warn = room?.isHost && room.online ? 'คุณเป็นเจ้าของห้อง ถ้าออก ห้องจะปิดและทุกคนจะหลุด' : 'ถ้าอยู่กลางรอบ บอทจะเล่นมือของคุณต่อ';
   const v = await modal(`<h2>ออกจากห้องไหม</h2><p>${warn}</p><div class="row"><button class="btn paper" data-v="">อยู่ต่อ</button><button class="btn red" data-v="1">ออกจากห้อง</button></div>`);
@@ -215,7 +278,17 @@ async function leave() {
 function onMsg(m) {
   switch (m.t) {
     case 'lobby':
-      if (m.game !== G.id || !document.body.dataset.game) setGame(m.game);
+      if (m.game !== G.id || !document.body.dataset.game) {
+        const swap = !!lobby;
+        setGame(m.game);
+        if (swap) {
+          toast(`เปลี่ยนเป็น ${G.name}`);
+          if (reading) closeModal();
+          reading = false;
+          waved = $('#modal').open; // เปิดหน้าต่างอื่นค้างอยู่ ไม่แทรก มีปุ่มดูวิธีเล่นรออยู่ด้านล่าง
+          if (document.body.dataset.screen === 'lobby') setTimeout(pointHelp, 900);
+        }
+      }
       lobby = m;
       if (m.online) setURL(m.code);
       if (!m.inGame) {
@@ -255,6 +328,7 @@ function renderLobby() {
   $('#ticket').innerHTML = lobby.online
     ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}${onClaude() ? 'คัดลอกลิงก์ชวน' : 'ส่งลิงก์ชวนเพื่อน'}</button>${onClaude() ? '<span class="hint">เพื่อนต้องได้รับแชร์หน้านี้ก่อน กดปุ่มแชร์ที่มุมบน</span>' : '<button class="btn paper sm mic-btn" data-do="mic"></button>'}`
     : '<small>ห้องส่วนตัว</small><strong class="th">เล่นกับบอท</strong><span>เล่นคนเดียวได้แม้ไม่มีเน็ต</span>';
+  $('#lobby-go').innerHTML = `${isHost ? `<button data-do="swap">${icon('cards')}เปลี่ยนเกม</button>` : ''}<button data-do="hop">${icon('door')}ย้ายห้อง</button>`;
   $('#lobby-modes').innerHTML = modeCards(lobby.mode, !isHost);
   const seg = (k, label, list) => `<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-opt="${k}" data-val="${v}" aria-pressed="${opts[k] === v}" ${isHost ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
   $('#lobby-opts').innerHTML = G.options(lobby.mode).map(([k, label, list]) => seg(k, label, list)).join('') + (G.lobby?.(lobby, isHost) || '');
@@ -399,6 +473,8 @@ const DO = {
   intro: () => openGame(G.id),
   ready: () => show('menu'),
   read: () => askReady(true),
+  swap: swapGame,
+  hop: hopSheet,
   mute: () => { paintMute(toggleMute()); },
   sound: () => (canTalk() ? soundSheet() : DO.mute()),
   mic: () => setMic(!voice.on),
@@ -460,8 +536,9 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (b.classList.contains('btn')) sfx('tap');
   if (d.do) DO[d.do]();
+  else if (d.game && shelfHere) closeModal(d.game);
   else if (d.game) { if (needName()) { if (codeFromURL() && !room) join(codeFromURL()); else openGame(d.game); } } else if (d.modePick) pickMode(d.modePick);
-  else if (d.cat !== undefined || d.heads !== undefined) { Object.assign(pick, d.cat !== undefined ? { cat: d.cat } : { heads: d.heads }); sfx('tap'); paintShelf(); }
+  else if (d.cat !== undefined || d.heads !== undefined) { Object.assign(pick, d.cat !== undefined ? { cat: d.cat } : { heads: d.heads }); sfx('tap'); paintShelf(shelfHere); }
   else if (d.opt) room.setOpt(d.opt, JSON.parse(d.val));
   else if (d.lobby) G.onLobby(d.lobby, lobby, room);
   else if (d.quiet) toggleQuiet(d.quiet);

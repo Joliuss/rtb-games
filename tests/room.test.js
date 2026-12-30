@@ -108,3 +108,18 @@ test('แก้ชื่อในล็อบบี้: ทุกคนเห็
   assert.equal(room.members[1].name, 'ต้น 2');
   room.leave();
 });
+test('เปลี่ยนเกมในล็อบบี้: คนอยู่ครบ ต้องอ่านวิธีเล่นใหม่เฉพาะเกมที่ยังไม่เคยอ่าน และจำตัวเลือกเดิมไว้', () => {
+  const room = new HostRoom('ต้น', () => {}, { game: 'clash', mode: 'nomercy' });
+  room.net = { send() {}, close() {}, destroy() {} };
+  room.receive('c', { t: 'hello', key: 'key-of-somebody', name: 'เอ' });
+  const a = room.members[1];
+  room.receive('c', { t: 'ready', g: 'clash' }); room.setOpt('timer', 10); assert.ok(a.ready);
+  room.setGame('coup'); assert.equal(room.gameId, 'coup'); assert.equal(room.mode, 'original'); assert.equal(room.members.length, 2);
+  assert.ok(!a.ready && room.members[0].ready); assert.notEqual(room.opts.timer, 10);
+  room.receive('c', { t: 'ready', g: 'clash' }); assert.ok(!a.ready, 'กดพร้อมของเกมก่อนไม่นับ');
+  room.receive('c', { t: 'ready', g: 'coup' }); assert.ok(a.ready);
+  room.setGame('ไม่มี'); assert.equal(room.gameId, 'coup');
+  room.setGame('clash'); assert.ok(a.ready); assert.equal(room.mode, 'nomercy'); assert.equal(room.opts.timer, 10);
+  room.start(); room.setGame('coup'); assert.equal(room.gameId, 'clash', 'กลางเกมเปลี่ยนไม่ได้');
+  room.leave();
+});
