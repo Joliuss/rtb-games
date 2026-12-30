@@ -56,3 +56,35 @@ test('ป๊อกเด้ง: คำสั่งพร้อมกันหล
   assert.equal(again.find(m => m.t === 'lobby').game, 'pokdeng');
   room.leave(); r2.leave();
 });
+for (const [mode, bots, opts] of [['classic', 6, {}], ['extreme', 11, {}], ['extreme', 29, { mod: true }], ['extreme', 15, { calm: false, open: false }]]) {
+  test(`แวร์วูฟ ${mode} บอท ${bots}${opts.mod ? ' มีกรรมการ' : ''}: คนไม่กดอะไรเลย เกมเดินจนจบ และแชทลับไม่รั่ว`, async () => {
+    const { room, log } = await play('wolf', mode, bots, { opts });
+    const g = room.game, me = g.players.find(p => p.id === 'p1');
+    assert.equal(g.phase, 'over');
+    assert.equal(!me, !!opts.mod);
+    assert.deepEqual(room.members.filter(m => m.wins).map(m => m.id).sort(), [...g.winners].sort());
+    assert.ok(!log.some(m => m.t === 'err'), JSON.stringify(log.find(m => m.t === 'err')));
+    const chat = log.filter(m => m.t === 'chat');
+    assert.ok(chat.some(m => m.list.some(x => x.sys)) && chat.some(m => m.list.some(x => x.p && x.ch === 'day')));
+    assert.ok(chat.at(-1).all, 'จบเกมแล้วต้องได้แชททั้งหมด');
+    room.leave(); await flush();
+  });
+}
+test('แวร์วูฟ: กรรมการหยุดเวลา เพิ่มเวลา และข้ามช่วงได้', async () => {
+  const { room } = await play('wolf', 'classic', 7, { opts: { mod: true }, max: 1 });
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  const g = room.game;
+  room.run((await import('../assets/js/wolf/engine.js')).tick);
+  assert.equal(g.phase, 'night');
+  room.send({ type: 'mod', do: 'pause' });
+  mock.timers.tick(300000);
+  assert.equal(g.phase, 'night');
+  room.send({ type: 'mod', do: 'pause' });
+  const d = room.deadline;
+  room.send({ type: 'mod', do: 'more' });
+  assert.equal(room.deadline - d, 30000);
+  room.send({ type: 'mod', do: 'next' });
+  assert.notEqual(g.phase, 'night');
+  mock.timers.reset();
+  room.leave(); await flush();
+});

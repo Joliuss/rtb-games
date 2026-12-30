@@ -19,7 +19,7 @@ document.addEventListener('visibilitychange', closeAll);
 
 /** ทำให้ไพ่ทุกใบใน box แง้มพร้อมกันเมื่อกดค้าง; hold คือความกว้างที่เปิดเมื่อกดค้างเฉยๆ */
 export function peekable(box, { hold = 1, max = 3.2, on: tell } = {}) {
-  let from = null, timer = 0, on = false, eat = false;
+  let from = null, timer = 0, on = false, eat = false, ac = null;
   const lift = k => {
     if (!on) {
       on = true;
@@ -32,6 +32,7 @@ export function peekable(box, { hold = 1, max = 3.2, on: tell } = {}) {
   };
   const end = () => {
     clearTimeout(timer);
+    ac?.abort();
     from = null;
     open.delete(end);
     if (!on) return;
@@ -49,17 +50,23 @@ export function peekable(box, { hold = 1, max = 3.2, on: tell } = {}) {
     open.add(end);
     clearTimeout(timer);
     timer = setTimeout(() => lift(hold), 130);
+    listen();
   });
-  addEventListener('pointermove', e => {
+  const move = e => {
     if (!from) return;
     const d = Math.hypot(e.clientX - from.x, e.clientY - from.y);
     if (d > (on ? 4 : 12)) lift(Math.min(max, Math.max(on ? hold : 0.5, hold * 0.5 + d / 70)));
-  });
-  // นิ้วที่เลื่อนมือไพ่จะโดน pointercancel แต่ยังแตะอยู่ จึงรอ touchend
-  addEventListener('pointerup', end);
-  addEventListener('pointercancel', () => { if (from && !from.touch) end(); });
-  addEventListener('touchend', end);
-  addEventListener('touchcancel', end);
+  };
+  // ฟังทั้งหน้าต่างเฉพาะช่วงที่กดอยู่; นิ้วที่เลื่อนมือไพ่จะโดน pointercancel แต่ยังแตะอยู่ จึงรอ touchend
+  const listen = () => {
+    ac?.abort();
+    const o = { signal: (ac = new AbortController()).signal };
+    addEventListener('pointermove', move, o);
+    addEventListener('pointerup', end, o);
+    addEventListener('pointercancel', () => { if (from && !from.touch) end(); }, o);
+    addEventListener('touchend', end, o);
+    addEventListener('touchcancel', end, o);
+  };
   box.addEventListener('contextmenu', e => { if (isHidden()) e.preventDefault(); });
   box.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }

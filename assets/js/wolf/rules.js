@@ -10,7 +10,9 @@ const SHORT = { reveal: 3, night: 9, witch: 6, day: 6, vote: 4 };
 function deliver(room, g, msg) {
   for (const m of room.members) { const x = readMsg(g, m.id, msg); if (x) room.emit(m, { t: 'chat', list: [x] }); }
 }
-function speak(room, g, pid, text) { const m = say(g, pid, text); if (m) { deliver(room, g, m); room.save(); } }
+/** ส่งข้อความที่ยังไม่ได้ส่ง (คำพูดและข่าวของเกม) ให้คนที่มีสิทธิ์อ่าน */
+function flush(room, g) { for (const m of g.log) if (m.i > (g.told || 0)) deliver(room, g, m); g.told = g.lid; }
+function speak(room, g, pid, text) { if (say(g, pid, text)) { flush(room, g); room.save(); } }
 function hello(room, m) { if (room.game) room.emit(m, { t: 'chat', all: true, list: readLog(room.game, m.id) }); }
 
 function botsGo(room, g) {
@@ -78,13 +80,14 @@ export default {
     room.minAt = Date.now() + (SHORT[g.phase] || 0) * 1000;
     botsGo(room, g);
     this.shareChat(room, g);
+    flush(room, g);
   },
   /** ใครเพิ่งได้สิทธิ์อ่านห้องใหม่ (ตาย กลายเป็นหมาป่า จบเกม) ส่งแชทให้ใหม่ทั้งชุด */
   shareChat(room, g) {
     room.keys ??= new Map();
     for (const m of room.members) { const k = access(g, m.id); if (room.keys.get(m.id) !== k) { room.keys.set(m.id, k); hello(room, m); } }
   },
-  over(room, g) { this.shareChat(room, g); },
+  over(room, g) { flush(room, g); this.shareChat(room, g); },
   changed(room, pid) {
     const g = room.game, seq = g.seq;
     if (room.isBot(pid) && waitsFor(g, pid)) room.later(rnd(1500, 5000), () => { if (room.game === g && g.seq === seq && room.isBot(pid) && waitsFor(g, pid)) room.commit(pid, botAct(g, pid)); });

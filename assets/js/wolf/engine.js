@@ -29,6 +29,10 @@ export function newGame(members, mode, opts) {
   return g;
 }
 
+/** บันทึกเหตุการณ์ลงแชทให้ทุกคนย้อนอ่านได้ */
+function tell(g, text) { g.log.push({ i: ++g.lid, p: null, ch: 'day', sys: 1, d: g.day, text }); }
+const called = (g, ids) => ids.map(id => { const p = byId(g, id); return p.name + (g.opts.open ? ` (${ROLES[p.role].name})` : ''); }).join(', ');
+
 // ---------- กลางคืน ----------
 /** สิ่งที่คนนี้ต้องเลือกในคืนนี้ — ทุกคนมีอะไรให้เลือกเสมอ จะได้ดูไม่ออกจากหน้าจอว่าใครมีพลัง */
 export function ask(g, p) {
@@ -69,6 +73,7 @@ function act(g, p, a) {
 function goNight(g) {
   g.phase = 'night'; g.day++; g.seq++;
   g.deaths = []; g.lynch = null; g.night = null;
+  tell(g, `คืนที่ ${g.day}`);
   for (const p of g.players) { p.pick = null; p.vote = null; p.ok = false; p.mute = false; }
 }
 /** นับเสียงของฝูง แล้วไปต่อที่แม่มดหรือเช้า */
@@ -136,6 +141,7 @@ function dawn(g) {
   if (g.night.poison) hits.push([g.night.poison, 'poison']);
   for (const [id, how] of hits) kill(g, id, how);
   g.phase = 'dawn'; g.seq++;
+  tell(g, `เช้าวันที่ ${g.day}: ${g.deaths.length ? `${called(g, g.deaths)} ตายแล้ว` : 'ไม่มีใครตาย'}`);
   g.next = 'day';
 }
 
@@ -164,6 +170,8 @@ function endVote(g) {
     }
   } else g.lynch.tie = !!top.length;
   g.phase = 'verdict'; g.seq++;
+  const w = g.lynch.who;
+  tell(g, g.lynch.spared ? `${byId(g, w).name} คือเจ้าชาย รอดจากการโหวต` : w ? `โหวตออก: ${called(g, g.deaths)}` : g.lynch.tie ? 'โหวตเสมอกัน ไม่มีใครออก' : 'ไม่มีใครถูกโหวตออก');
   g.next = 'night';
 }
 
@@ -175,6 +183,7 @@ function shoot(g, p, id) {
   g.shot = { by: p.id, to: id || null };
   if (id) kill(g, id, 'shot');
   g.phase = 'bang'; g.seq++;
+  tell(g, id ? `นายพราน ${p.name} ยิง ${called(g, g.deaths)}` : `นายพราน ${p.name} ไม่ยิงใคร`);
 }
 
 /** หลังมีคนตาย: นายพรานยิงก่อน แล้วเช็กผู้ชนะ แล้วไปช่วงต่อไป */
@@ -305,6 +314,8 @@ function doubt(g, p, t) {
   let s = (g.heat[t.id] || 0) + Math.random() * 1.6;
   if (p.info.some(x => x.k === 'see' && x.to[0] === t.id)) s += p.info.find(x => x.k === 'see' && x.to[0] === t.id).r ? 20 : -20;
   if (isWolf(p) || p.role === 'minion') s += isWolf(t) ? -9 : 0.5;
+  else if (isWolf(t)) s += 0.16; // สัญชาตญาณเล็กน้อย แทนการจับพิรุธแบบคน
+  if (g.phase === 'vote') s += (tally(g)[t.id] || 0) * 0.6 / alive(g).length; // มีคนโหวตเยอะก็เอนตาม
   if (p.role === 'mason' && t.role === 'mason') s -= 20;
   if (p.love === t.id) s -= 20;
   return s;

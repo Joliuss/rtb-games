@@ -2,6 +2,7 @@ import { $, esc, icon, show, toast, modal, closeModal } from './ui.js';
 import { cardSVG, BACK } from './clash/cards.js';
 import clash from './clash/info.js';
 import pokdeng from './pokdeng/info.js';
+import wolf from './wolf/info.js';
 import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './room.js';
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
@@ -11,7 +12,8 @@ import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
-const GAMES = { clash, pokdeng };
+const GAMES = { clash, pokdeng, wolf };
+if (onClaude()) for (const id in GAMES) if (!rulesOf(id).codec) delete GAMES[id]; // เว็บ Claude ส่งข้อมูลได้จำกัด เล่นได้เฉพาะเกมที่ย่อข้อมูลแล้ว
 
 let room = null, lobby = null, G = clash, mode = 'classic', table = null;
 const tables = {};
@@ -26,7 +28,7 @@ const fan = art => `<span class="mini">${art.map((c, i) => `<i style="--i:${i - 
 // ชั้นเกม: เลือกหมวดและจำนวนคนได้
 const CATS = { card: 'ไพ่และดวง', bluff: 'หลอกและจับโกหก', board: 'เกมกระดาน', quiz: 'ปริศนาและความจำ', tap: 'แตะและจังหวะ' };
 const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–6 คน', 3, 6], ['7', '7–12 คน', 7, 12], ['13', '13 คนขึ้นไป', 13, 30]];
-const SOON = ['แวร์วูฟ Extreme', 'Coup', 'เกมกระดาน']; // เกมที่กำลังทำ ขึ้นป้ายไว้ท้ายชั้น
+const SOON = ['Coup', 'เกมกระดาน']; // เกมที่กำลังทำ ขึ้นป้ายไว้ท้ายชั้น
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
 const gameCard = g => `<button class="game ${g.id}" data-game="${g.id}">
@@ -210,6 +212,7 @@ function onMsg(m) {
       show('table');
       table.update(m.v, m.ev, m.left, lobby?.members);
       break;
+    case 'chat': useTable(); table.chat?.(m); break;
     case 'emote': table?.showEmote(m.p, m.e); break;
     case 'toast': toast(m.text); break;
     case 'err': toast(m.text, true); break;
@@ -228,7 +231,7 @@ function renderLobby() {
     : '<small>ห้องส่วนตัว</small><strong class="th">เล่นกับบอท</strong><span>เล่นคนเดียวได้แม้ไม่มีเน็ต</span>';
   $('#lobby-modes').innerHTML = modeCards(lobby.mode, !isHost);
   const seg = (k, label, list) => `<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-opt="${k}" data-val="${v}" aria-pressed="${opts[k] === v}" ${isHost ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
-  $('#lobby-opts').innerHTML = G.options(lobby.mode).map(([k, label, list]) => seg(k, label, list)).join('');
+  $('#lobby-opts').innerHTML = G.options(lobby.mode).map(([k, label, list]) => seg(k, label, list)).join('') + (G.lobby?.(lobby, isHost) || '');
   $('#count').textContent = `${members.length}/${G.max}`;
   $('#bot-btns').innerHTML = isHost ? `<button class="btn paper sm" data-bots="1" ${members.length >= G.max ? 'disabled' : ''}>เพิ่มบอท</button><button class="btn paper sm" data-bots="5" ${members.length >= G.max ? 'disabled' : ''}>เพิ่ม 5</button>` : '';
   const ul = $('#people'), old = new Set([...ul.children].map(x => x.dataset.id));
@@ -236,9 +239,9 @@ function renderLobby() {
     <span class="who">${m.id === host ? icon('crown') : m.bot ? icon('bot') : ''}<b>${esc(m.name)}</b>${m.id === you ? '<em>คุณ</em>' : ''}</span>
     ${m.wins ? `<small>ชนะ ${m.wins}</small>` : ''}${m.bot || m.id === host ? '' : m.ready ? `<span class="rdy" title="พร้อมแล้ว">${icon('check')}</span>` : '<small class="soft">ยังไม่พร้อม</small>'}
     ${isHost && m.id !== you ? `<button class="x" data-kick="${m.id}" aria-label="นำ ${esc(m.name)} ออก">${icon('x')}</button>` : ''}</li>`).join('');
-  const min = rulesOf(G.id).min(lobby.mode), few = members.length < min, slow = members.filter(m => !m.ready && m.online).length, me = members.find(m => m.id === you);
+  const min = rulesOf(G.id).min(lobby.mode, opts), few = members.length < min, bad = !few && G.block?.(lobby), slow = members.filter(m => !m.ready && m.online).length, me = members.find(m => m.id === you);
   $('#lobby-cta').innerHTML = isHost
-    ? `<button class="btn gold big" data-do="start" ${few ? 'disabled' : ''}>${few ? `รอผู้เล่นอีก ${min - members.length} คน` : `เริ่มเกม ${members.length} คน`}</button>${slow && !few ? `<small>อีก ${slow} คนยังอ่านวิธีเล่นอยู่</small>` : ''}`
+    ? `<button class="btn gold big" data-do="start" ${few || bad ? 'disabled' : ''}>${few ? `รอผู้เล่นอีก ${min - members.length} คน` : bad ? 'ตัวละครยังไม่ลงตัว' : `เริ่มเกม ${members.length} คน`}</button>${slow && !few ? `<small>อีก ${slow} คนยังอ่านวิธีเล่นอยู่</small>` : ''}`
     : lobby.playing ? '<p>รอบนี้เริ่มไปแล้ว รอรอบถัดไป</p>'
       : me?.ready ? `<p class="ok">${icon('check')}คุณพร้อมแล้ว รอเจ้าของห้องกดเริ่มเกม</p>` : '<button class="btn gold big" data-do="read">ดูวิธีเล่นแล้วกดพร้อม</button>';
 }
@@ -262,9 +265,9 @@ async function onOver() {
   const { v } = table;
   if (!v || v.phase !== 'over') return;
   const wins = id => lobby?.members.find(m => m.id === id)?.wins || 0, x = G.result(v);
-  if (v.winner === v.you) table.celebrate?.();
+  if ((v.winners || [v.winner]).includes(v.you)) table.celebrate?.();
   const html = `<div class="win-card">${x.art}</div><h2>${x.title}</h2>
-    <ol class="rank">${x.rows.map(([id, name, what]) => `<li class="${id === v.you ? 'you' : ''}"><b>${esc(name)}</b><span>${what}</span><small>ชนะ ${wins(id)}</small></li>`).join('')}</ol>
+    <ol class="rank ${x.team ? 'team' : ''}">${x.rows.map(([id, name, what, win]) => `<li class="${id === v.you ? 'you' : ''} ${win ? 'win' : ''}"><b>${esc(name)}</b><span>${what}</span><small>ชนะ ${wins(id)}</small></li>`).join('')}</ol>
     ${room?.isHost ? '<div class="row"><button class="btn paper" data-v="lobby">กลับล็อบบี้</button><button class="btn gold" data-v="again">เล่นอีกรอบ</button></div>' : '<p>รอเจ้าของห้องเริ่มรอบใหม่</p><div class="row"><button class="btn paper" data-do="leave">ออกจากห้อง</button></div>'}`;
   const a = await modal(html, { cls: 'result', lock: true });
   if (a === 'again') room?.start();
@@ -297,6 +300,7 @@ document.addEventListener('click', e => {
   else if (d.game) { if (needName()) { if (codeFromURL() && !room) join(codeFromURL()); else openGame(d.game); } } else if (d.modePick) pickMode(d.modePick);
   else if (d.cat !== undefined || d.heads !== undefined) { Object.assign(pick, d.cat !== undefined ? { cat: d.cat } : { heads: d.heads }); sfx('tap'); paintShelf(); }
   else if (d.opt) room.setOpt(d.opt, JSON.parse(d.val));
+  else if (d.lobby) G.onLobby(d.lobby, lobby, room);
   else if (d.bots) room.addBots(+d.bots);
   else if (d.kick) room.kick(d.kick);
   else if (d.join) join(d.join);

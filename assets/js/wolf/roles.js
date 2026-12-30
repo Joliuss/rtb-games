@@ -8,14 +8,14 @@ export const ROLES = {
   cupid: { name: 'กามเทพ', team: 'v', w: -2, max: 1, base: true, text: 'คืนแรกจับคู่รัก 2 คน คนหนึ่งตาย อีกคนตรอมใจตาม ถ้าคู่รักอยู่คนละฝั่งและเหลือสองคนสุดท้าย คู่รักชนะ' },
   prince: { name: 'เจ้าชาย', team: 'v', w: 3, max: 1, text: 'ถูกโหวตออกครั้งแรกจะเปิดตัวและรอด' },
   elder: { name: 'ผู้เฒ่า', team: 'v', w: 2, max: 1, text: 'ทนการกัดของหมาป่าได้ 1 ครั้ง' },
-  girl: { name: 'เด็กแอบฟัง', team: 'v', w: 3, max: 1, text: 'ตอนกลางคืนได้เห็นแชทของฝูงหมาป่า แต่ไม่รู้ว่าใครพิมพ์' },
+  girl: { name: 'เด็กแอบฟัง', team: 'v', w: 3, max: 1, text: 'ตอนกลางคืนได้เห็นแช⁠ทของฝูงหมาป่า แต่ไม่รู้ว่าใครพิมพ์' },
   medium: { name: 'คนทรง', team: 'v', w: 3, max: 1, text: 'ตอนกลางคืนคุยกับคนตายได้' },
   detective: { name: 'นักสืบ', team: 'v', w: 4, max: 1, text: 'ทุกคืนเลือก 2 คน รู้ว่าอยู่ฝั่งเดียวกันหรือไม่' },
-  silencer: { name: 'แม่เฒ่าปิดปาก', team: 'v', w: 1, max: 1, text: 'ทุกคืนเลือก 1 คน วันรุ่งขึ้นคนนั้นพิมพ์แชทไม่ได้' },
+  silencer: { name: 'แม่เฒ่าปิดปาก', team: 'v', w: 1, max: 1, text: 'ทุกคืนเลือก 1 คน วันรุ่งขึ้นคนนั้นพิมพ์แช⁠ทไม่ได้' },
   mason: { name: 'พี่น้องช่างหิน', team: 'v', w: 2, max: 3, text: 'พี่น้องช่างหินรู้จักกันตั้งแต่แรก ไว้ใจกันได้ (ใส่ 2 คนขึ้นไป)' },
   lycan: { name: 'คนมีกลิ่นหมา', team: 'v', w: -1, max: 1, text: 'อยู่ฝั่งหมู่บ้าน แต่หมอดูส่องแล้วเห็นเป็นหมาป่า' },
   cursed: { name: 'คนต้องคำสาป', team: 'v', w: -3, max: 1, text: 'อยู่ฝั่งหมู่บ้าน แต่ถ้าถูกหมาป่ากัด จะกลายเป็นหมาป่าแทนที่จะตาย' },
-  wolf: { name: 'หมาป่า', team: 'w', w: -6, max: 8, base: true, text: 'ทุกคืนเลือกเหยื่อกับฝูง 1 คน คุยกับฝูงในแชทกลางคืนได้' },
+  wolf: { name: 'หมาป่า', team: 'w', w: -6, max: 8, base: true, text: 'ทุกคืนเลือกเหยื่อกับฝูง 1 คน คุยกับฝูงในแช⁠ทกลางคืนได้' },
   alpha: { name: 'จ่าฝูง', team: 'w', w: -8, max: 1, text: 'เป็นหมาป่า และครั้งเดียวในเกม เปลี่ยนเหยื่อให้กลายเป็นหมาป่าแทนการฆ่าได้' },
   cub: { name: 'ลูกหมาป่า', team: 'w', w: -7, max: 1, text: 'เป็นหมาป่า ถ้าตาย คืนถัดไปฝูงแค้นและฆ่าได้ 2 คน' },
   sniffer: { name: 'หมาป่าจมูกไว', team: 'w', w: -7, max: 1, text: 'เป็นหมาป่า ทุกคืนดมหา 1 คนว่าเป็นหมอดูหรือไม่ เมื่อเหลือตัวเดียวจะล่าแทน' },
@@ -28,9 +28,9 @@ export const TEAMS = { v: 'ฝั่งหมู่บ้าน', w: 'ฝั่�
 export const WOLVES = ['wolf', 'alpha', 'cub', 'sniffer'];
 export const MIN_PLAYERS = 5;
 
-const wolvesFor = n => (n < 7 ? 1 : n < 10 ? 2 : n < 14 ? 3 : n < 18 ? 4 : n < 23 ? 5 : n < 28 ? 6 : 7);
+const wolvesFor = n => (n < 7 ? 1 : n < 11 ? 2 : n < 15 ? 3 : n < 20 ? 4 : n < 25 ? 5 : 6);
 const CLASSIC = ['seer', 'doctor', 'hunter', 'witch', 'cupid'];
-const EXTREME = ['seer', 'doctor', 'jester', 'hunter', 'witch', 'cursed', 'girl', 'silencer', 'cupid', 'prince', 'killer', 'medium', 'elder', 'lycan', 'detective', 'minion', 'piper', 'mason', 'mason'];
+const EXTREME = ['seer', 'doctor', 'jester', 'hunter', 'witch', 'girl', 'cursed', 'silencer', 'prince', 'detective', 'cupid', 'medium', 'killer', 'elder', 'mason', 'mason', 'lycan', 'minion', 'piper'];
 
 /** ชุดบทบาทแนะนำตามจำนวนคน (ไม่รวมชาวบ้าน ที่เหลือเติมชาวบ้านให้เอง) */
 export function recommend(n, mode) {

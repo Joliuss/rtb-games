@@ -44,6 +44,12 @@ const S = {
   chip() { tone(2100, 0, 0.05, { vol: 0.07 }); tone(2900, 0.035, 0.07, { vol: 0.06 }); },
   peek() { swish(0, 0.09, 0.09, 4200); },
   lose() { tone(262, 0, 0.18, { to: 220 }); tone(196, 0.16, 0.3, { to: 147 }); },
+  msg() { tone(880, 0, 0.05, { type: 'sine', vol: 0.045 }); },
+  howl() { [[0, 1], [0.55, 0.45]].forEach(([at, v]) => { tone(270, at, 0.55, { type: 'sine', vol: 0.13 * v, to: 590 }); tone(590, at + 0.42, 1.5, { type: 'sine', vol: 0.13 * v, to: 400 }); tone(1180, at + 0.42, 0.9, { type: 'sine', vol: 0.02 * v, to: 800 }); }); },
+  owl() { [0, 0.42, 0.62].forEach(t => tone(360, t, t ? 0.3 : 0.24, { type: 'sine', vol: 0.12, to: 320 })); },
+  rooster() { [[620, 0, 0.12, 700], [700, 0.16, 0.12, 820], [820, 0.32, 0.2, 1050], [1050, 0.52, 0.6, 560]].forEach(([f, at, l, to]) => tone(f, at, l, { type: 'sawtooth', vol: 0.05, to })); },
+  bell() { [0, 0.5].forEach(t => { tone(440, t, 0.9, { type: 'sine', vol: 0.14 }); tone(1108, t, 0.5, { type: 'sine', vol: 0.05 }); }); },
+  gun() { swish(0, 0.3, 0.5, 900); tone(110, 0, 0.3, { type: 'square', vol: 0.14, to: 40 }); },
   tap() { tone(520, 0, 0.05, { vol: 0.06 }); },
 };
 export function sfx(name) {

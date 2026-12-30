@@ -1,0 +1,198 @@
+/* แวร์วูฟ — สีทั้งโต๊ะเปลี่ยนตามเวลาในเกม (data-time บน body) */
+body[data-game=wolf]{--felt:#141a3d;--felt-2:#222b5e;--felt-3:#0c1029;--line:#3f4d94;--soft:#c0c9f0}
+body[data-game=wolf][data-time=day]{--felt:#2d6f93;--felt-2:#1f5877;--felt-3:#123a52;--line:#5f9dbd;--soft:#dcecf3}
+body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#32122a;--line:#9a5674;--soft:#f3d3dc}
+.game.wolf{background:#262f68}
+.mode.extreme{background:#4a1a35}
+[data-game=wolf] .mode.classic{background:#27356f}
+
+[data-game=wolf][data-screen=table]{transition:background-color 1.6s}
+[data-game=wolf][data-screen=table] #table{display:grid;grid-template:auto minmax(0,1fr) auto var(--chat,33%)/minmax(0,1fr)}
+/* บนมือถือ: กลางวันแชทใหญ่ ตอนเลือกคนกระดานใหญ่ */
+[data-game=wolf] #table{--chat:max(150px,24%)}
+[data-game=wolf] #table:is([data-phase=day],[data-phase=over]){--chat:max(170px,44%)}
+[data-game=wolf] #dock{display:contents}
+[data-game=wolf] #felt{overflow:hidden;display:flex;flex-direction:column}
+[data-game=wolf] #felt:not(.ring) #center{order:-1;display:block;min-height:0;flex:none;position:static;text-align:center}
+#phase{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:.8rem;padding:.35rem 0 .3rem;min-height:54px}
+#phase b{font-size:clamp(1.35rem,3.4vw,2rem);line-height:1.2;text-shadow:0 2px 0 rgb(0 0 0/.35)}
+#phase span{font:400 1.35rem/1 Bowlby,Impact,sans-serif;background:var(--felt-3);border-radius:9px;padding:.45rem .7rem .38rem;min-width:4.2rem}
+#phase span:empty{display:none}
+#phase .hot{background:var(--gold);color:var(--ink)}
+
+/* ท้องฟ้า */
+#sky{position:absolute;inset:0;overflow:hidden;contain:strict}
+#sky>i,#sky>svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.8s}
+.s-night{background:linear-gradient(#0b0f2b,#1c2458 60%,#2f3a78)}
+.s-dusk{background:linear-gradient(#3d1f4d,#8c3a52 55%,#d2734c);opacity:0}
+.s-day{background:linear-gradient(#24698f,#3f8bab 60%,#79b3bd);opacity:0}
+[data-time=dusk] .s-dusk,[data-time=day] .s-day{opacity:1}
+.stars{fill:#fff6e0;opacity:0}
+[data-time=night] .stars{opacity:.9}
+.tw{animation:tw 2.6s infinite alternate ease-in-out}
+@keyframes tw{to{opacity:.2}}
+.wheel{position:absolute;left:50%;top:0;width:min(150vw,1500px);aspect-ratio:1;translate:-50% 0;transform:rotate(-38deg);transition:transform 2.4s cubic-bezier(.45,0,.2,1);pointer-events:none}
+.wheel svg{position:absolute;width:clamp(74px,11vw,132px)}
+.sun{left:50%;top:0;translate:-50%}
+.moon{left:50%;bottom:0;translate:-50%;rotate:180deg}
+[data-time=dusk] .wheel{transform:rotate(34deg)}
+[data-time=night] .wheel{transform:rotate(158deg)}
+.clouds{fill:#fff;opacity:.12;animation:drift 60s infinite alternate linear}
+[data-time=day] .clouds{opacity:.42}
+@keyframes drift{from{transform:translateX(-7%)}to{transform:translateX(7%)}}
+#sky .town{top:auto;bottom:0;height:min(200px,40%)}
+.hill{fill:#1b224f;transition:fill 1.8s}.near{fill:#0c1029;transition:fill 1.8s}
+[data-time=day] .hill{fill:#3f7f5a}[data-time=day] .near{fill:#1c4a3c}
+[data-time=dusk] .hill{fill:#5c2745}[data-time=dusk] .near{fill:#2a1028}
+.lamps{fill:#ffc95c;opacity:0;transition:opacity 1.6s .5s}
+[data-time=dusk] .lamps{opacity:.9}[data-time=night] .lamps{opacity:1}
+.eyes{fill:#ff5a3c;opacity:0}
+[data-time=night] .eyes{animation:eyes 7s infinite}
+@keyframes eyes{0%,8%,46%,50%,54%,90%,100%{opacity:0}14%,44%,56%,82%{opacity:1}}
+#sky .fog{top:auto;height:34%;background:linear-gradient(#0000,rgb(150 165 220/.24));opacity:0}
+[data-time=night] #sky .fog{opacity:1}
+
+/* กระดานผู้เล่น */
+[data-game=wolf] #felt:not(.ring) #seats{position:relative;z-index:1;flex:1;max-height:none;min-height:0;display:grid;grid-template-columns:repeat(var(--cols,4),var(--tw,80px));justify-content:center;align-content:safe center;gap:6px;padding:.3rem .4rem .6rem;overflow-y:auto}
+[data-game=wolf] .seat{--a:calc(var(--tw)*.5);width:var(--tw);min-height:calc(var(--tw)*.5 + 44px);padding:5px 3px 3px;border-radius:14px;background:color-mix(in srgb,var(--felt-3) 72%,#0000);align-content:start;color:var(--paper);transition:background-color .2s,transform .2s var(--pop),opacity .4s;border:3px solid #0000}
+[data-game=wolf] .av{box-shadow:none;font-size:calc(var(--a)*.46);transition:border-radius .8s,background-color .8s}
+[data-game=wolf] .av>span{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;overflow:hidden}
+[data-game=wolf] .av>span svg{width:100%;height:100%}
+[data-game=wolf] .nm{margin-top:3px;color:var(--paper);font-size:clamp(.78rem,calc(var(--tw)*.15),1rem);line-height:1.4}
+[data-game=wolf] .sub{font-size:.75rem;line-height:1.3;color:var(--soft);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub:empty{display:none}
+.sub.secret{color:#ffd36b}
+[data-hide] #table:not(.peeking) .sub.secret{display:none}
+[data-game=wolf] .seat .n{right:-10px;top:-6px;bottom:auto;transform:none;background:#ff6a55;color:var(--ink);height:26px;min-width:26px;border-radius:13px;box-shadow:none;font-size:1rem}
+.seat.can{cursor:pointer}
+@media(hover:hover){.seat.can:hover{background:var(--felt-3)}}
+.seat.can:active{transform:scale(.95)}
+[data-game=wolf] .seat.pick{border-color:var(--gold);background:var(--felt-3)}
+[data-game=wolf] .seat.self .sub:not(.secret){color:var(--gold)}
+.seat.dead{opacity:.62}
+.seat.dead .av{border-radius:50% 50% 8px 8px;background:#737b8e;filter:grayscale(1)}
+.seat.won{border-color:var(--gold);opacity:1!important}
+.seat.won .av{filter:none}
+
+/* ข่าว: เช้า ผลโหวต เสียงปืน */
+#news{position:absolute;inset:54px 0 0;z-index:3;display:grid;place-content:center;justify-items:center;gap:1rem;padding:0 1rem;pointer-events:none;background:color-mix(in srgb,var(--felt-3) 86%,#0000);animation:fade .5s both}
+#news:empty{display:none}
+#news.late{animation-delay:1.1s}
+#news h2{font-size:clamp(1.5rem,5vw,2.5rem);text-shadow:0 3px 0 rgb(0 0 0/.4)}
+.row-c{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.2rem}
+#news figure{margin:0;display:grid;justify-items:center;line-height:1.35}
+#news figure div{width:clamp(76px,min(24vw,17vh),150px);animation:fall .9s .3s both var(--pop)}
+#news .n3 figure div,#news .n4 figure div{width:clamp(58px,min(17vw,13vh),110px)}
+#news.late figure div{animation-delay:1.5s}
+#news figcaption{display:grid;margin-top:.5rem;font-size:1.1rem}
+#news figcaption span{color:var(--soft);font-size:.95rem}
+@keyframes fade{from{opacity:0}}
+@keyframes fall{0%{opacity:0;transform:translateY(-60px) rotateY(180deg) scale(1.3)}60%{opacity:1}100%{transform:rotate(-3deg)}}
+
+/* แถบล่าง */
+#wf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.1rem .8rem;align-items:center;padding:.5rem .7rem;background:var(--felt-3);position:relative;transition:background-color 1.6s}
+#wf-card{width:60px;grid-area:1/1/3/2;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border-radius:8px}
+#wf-card .pk svg{filter:none}
+#wf-card .eye{display:grid;place-items:center;width:60px;height:84px;border-radius:10px;border:2px dashed var(--line);color:var(--soft)}
+#wf-text{grid-column:2;line-height:1.35;min-height:2.7em;position:relative;align-self:end}
+#wf-text p+p{font-size:.95rem;color:#ffd36b}
+#wf-text p.plain{color:var(--soft)}
+#wf .peek-tip{left:0;translate:none;bottom:auto;top:1.55rem}
+#wf-acts{display:flex;gap:.5rem;justify-content:flex-end;align-items:center;min-height:50px;padding-bottom:4px}
+#wf-acts .btn{flex:0 1 auto;padding-inline:.95rem}
+#wf-acts:empty{display:none}
+#wf:has(#wf-acts:empty) #wf-text{grid-row:1/3;align-self:center}
+.tool{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--felt-2);box-shadow:inset 0 0 0 2px var(--line)}
+.tool.heal{color:#7fe3b1}.tool.poison{color:#d6a5ff}
+.tool[aria-pressed=true]{background:var(--gold);color:var(--ink);box-shadow:none}
+.tool:disabled{opacity:.45}
+
+/* แชท: กระดาษตอนกลางวัน มืดตอนกลางคืน */
+#chat{--cb:#fff6e0;--ct:#14213a;--cs:#5f5a4b;--bub:#f3e4bf;display:flex;flex-direction:column;min-height:0;background:var(--cb);color:var(--ct);padding-bottom:env(safe-area-inset-bottom);transition:background-color 1.6s,color .8s}
+[data-time=night] #chat{--cb:#171d45;--ct:#e8ecff;--cs:#aab4e0;--bub:#28316a}
+.tabs{display:flex;flex:none;padding:.2rem .5rem 0;gap:.2rem}
+.tabs button{min-height:44px;padding:0 .9rem;color:var(--cs);display:flex;align-items:center;gap:.4rem;border-bottom:3px solid #0000}
+.tabs button[aria-selected=true]{color:var(--ct);font-weight:600;border-color:var(--red)}
+[data-time=night] .tabs button[aria-selected=true]{border-color:var(--gold)}
+.tabs i{font-style:normal;font-size:.8rem;font-weight:600;background:#c93220;color:#fff;border-radius:9px;padding:0 .45rem}
+.tabs i:empty{display:none}
+#log{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--cs) #0000}
+#log ol{list-style:none;padding:.5rem .8rem;display:grid;gap:.35rem;min-height:100%;align-content:end}
+#log li{line-height:1.4;overflow-wrap:anywhere;justify-self:start;max-width:92%;background:var(--bub);border-radius:3px 13px 13px;padding:.25rem .75rem .35rem}
+#log li b{display:block;font-size:.85rem;color:color-mix(in srgb,var(--h) 62%,var(--ct))}
+#log li em{font-style:normal;font-weight:400;color:var(--cs);margin-left:.4rem}
+#log li.me{justify-self:end;border-radius:13px 3px 13px 13px}
+#log li.sys{justify-self:center;background:none;color:var(--cs);font-size:.92rem;text-align:center;text-wrap:balance}
+#log li.mod{box-shadow:inset 0 0 0 2px var(--gold)}
+#log li.in{animation:enter .25s var(--out)}
+.veil{display:none;position:absolute;inset:0;place-content:center;color:var(--cs);user-select:none;-webkit-user-select:none}
+[data-hide] #table:not(.peeking) .sec .veil{display:grid}
+[data-hide] #table:not(.peeking) .sec #log ol{visibility:hidden}
+#say{flex:none;display:flex;gap:.5rem;padding:.4rem .6rem .7rem}
+#say input{flex:1;min-width:0;height:46px;border-radius:12px;border:2px solid var(--cs);background:none;color:inherit;padding:0 .9rem;font-size:1rem}
+#say input::placeholder{color:var(--cs);opacity:1}
+#say input:disabled{opacity:.55}
+#say .btn{padding-inline:.8rem;height:46px}
+
+/* ไพ่บทบาทใบใหญ่ */
+.role .sheet{text-align:center;perspective:900px}
+.role-big{width:min(210px,54vw,34dvh);margin:.3rem auto .8rem;padding:0;touch-action:none;-webkit-touch-callout:none}
+.role-box .how{color:#5f5a4b;font-size:.95rem}
+.role-box .secret{min-height:9.5rem;padding-top:.5rem;text-wrap:balance}
+.role-box .secret b{font-size:1.15em}
+.role-box ul{list-style:none;padding:.6rem 0 0;display:grid;gap:.3rem}
+.role-box li b{font-size:1em!important}
+
+/* ล็อบบี้ */
+.cast{background:var(--felt-2);border-radius:18px;padding:1rem 1.1rem 1.1rem}
+.cast-h{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:44px}
+.cast h2{font-size:1.2rem}
+.cast p{color:var(--soft);margin:.2rem 0 .7rem}
+.cast .warn{color:#ffb4a6}
+.cast ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.cast li{display:flex;align-items:center;gap:.4rem;background:var(--felt-3);border-radius:99px;padding:3px .8rem 3px 3px;font-size:.98rem}
+.cast li i,.pick-roles i{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none}
+.cast li b{color:var(--gold)}
+.bal{margin-top:1rem;text-align:center}
+.bal>div{height:12px;border-radius:6px;margin:.35rem 0 .2rem;background:linear-gradient(90deg,#c93220,#e8a13c 38%,#5fbf8d 50%,#3f9fc0 62%,#2a68dc);position:relative}
+.bal i{position:absolute;inset:-4px 0}
+.bal i::after{content:"";position:absolute;left:50%;top:0;width:8px;height:20px;margin-left:-4px;border-radius:4px;background:var(--paper);box-shadow:0 0 0 2px var(--ink)}
+.bal small{display:flex;justify-content:space-between;opacity:.8}
+.bal.bad>div{filter:grayscale(1)}.bal.bad i{display:none}.bal.bad>span{color:#a6321f;font-weight:600}
+.pick-top{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.sheet h3{margin:1.1rem 0 .4rem}
+.pick-roles{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:.45rem}
+.pick-roles li{display:flex;align-items:center;gap:.7rem;background:#f6e9c8;border-radius:14px;padding:.45rem .4rem .45rem .6rem}
+.pick-roles li.on{background:#f8d27c}
+.pick-roles i{width:44px;height:44px}
+.pick-roles p{flex:1;line-height:1.3}
+.pick-roles small{display:block;font-size:.85rem;color:#5a4d33}
+.step{display:flex;align-items:center;flex:none}
+.step button{width:44px;height:44px;font-size:1.5rem;line-height:1;border-radius:10px}
+.step button:disabled{opacity:.3}
+.step output{min-width:1.3rem;text-align:center;font-weight:600}
+.g-list.roles{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.g-list.roles span{width:74px}
+.g-list.roles p{line-height:1.45}
+.g-rank.sets{grid-template-columns:1fr}
+.g-rank.sets em{min-width:4.2rem}
+.rank.team{counter-reset:none}
+.rank.team li::before{content:none}
+.rank.team li:first-child:not(.win){background:none}
+.rank.team li.win{background:var(--gold)}
+.rank.team li+li{margin-top:3px}
+
+@media (min-width:900px),(min-width:600px) and (max-height:560px){
+  [data-game=wolf][data-screen=table] #table{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) clamp(260px,30vw,400px)}
+  [data-game=wolf] .table-bar{grid-column:1/3}
+  #chat{grid-area:2/2/4/3}
+  #wf{grid-template-columns:auto minmax(0,1fr) auto;padding:.6rem 1.1rem calc(.6rem + env(safe-area-inset-bottom))}
+  #wf-text{align-self:center;min-height:0;grid-row:1/3}#wf-acts{grid-area:1/3/3/4}
+}
+@media (min-width:900px) and (min-height:561px){#wf-card,#wf-card .eye{width:84px}#wf-card .eye{height:112px}#wf-text{font-size:1.1rem}#wf-text p+p{font-size:1.05rem}}
+@media (max-height:560px){#phase{min-height:40px;padding:.1rem}#phase b{font-size:1.15rem}#news{inset:40px 0 0}#wf-card,#wf-card .eye{width:44px}#wf-card .eye{height:62px}#wf{padding-block:.35rem}}
+@media (max-width:899px) and (min-height:561px){
+  [data-typing] #felt{display:none!important}
+  [data-time=night] .wheel{transform:rotate(146deg)}
+  [data-game=wolf][data-typing][data-screen=table] #table{grid-template-rows:auto auto minmax(0,1fr)}
+}

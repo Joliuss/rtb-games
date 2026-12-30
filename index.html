@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/table.css">
 <link rel="stylesheet" href="assets/css/pokdeng.css">
+<link rel="stylesheet" href="assets/css/wolf.css">
 <!-- อยากใช้เซิร์ฟเวอร์จับคู่ห้อง (PeerServer) ของตัวเอง ให้ตั้งค่าใน assets/js/config.js -->
 <script src="assets/js/config.js"></script>
 <script type="module" src="assets/js/app.js"></script>
@@ -28,6 +29,7 @@
     <symbol id="s-b" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="currentColor"/></symbol>
     <symbol id="wheel4" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#fff6e0"/><path fill="#e8432f" d="M50 50V5a45 45 0 0 1 45 45Z"/><path fill="#f2a916" d="M50 50h45a45 45 0 0 1-45 45Z"/><path fill="#149c68" d="M50 50v45A45 45 0 0 1 5 50Z"/><path fill="#2a68dc" d="M50 50H5A45 45 0 0 1 50 5Z"/><path stroke="#fff6e0" stroke-width="4" d="M50 5v90M5 50h90"/></symbol>
     <symbol id="wheel8" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#fff6e0"/><g id="w8"><path fill="#e8432f" d="M50 50V5l31.8 13.2Z"/><path fill="#f2a916" d="M50 50 81.8 18.2 95 50Z"/><path fill="#149c68" d="M50 50h45L81.8 81.8Z"/><path fill="#2a68dc" d="M50 50 81.8 81.8 50 95Z"/></g><use href="#w8" transform="rotate(180 50 50)"/><circle cx="50" cy="50" r="13" fill="#14213a"/><path fill="#fff6e0" d="m50 26 8 24a8 8 0 1 1-16 0Z"/></symbol>
+    <clipPath id="rolebox"><rect x="6" y="6" width="88" height="108" rx="7"/></clipPath>
     <clipPath id="half"><path d="M20 21h60v54H20Z"/></clipPath>
     <symbol id="p-h" viewBox="0 0 100 100"><path fill="currentColor" d="M50 93C22 69 5 52 5 32a23 23 0 0 1 45-8 23 23 0 0 1 45 8c0 20-17 37-45 61Z"/></symbol>
     <symbol id="p-d" viewBox="0 0 100 100"><path fill="currentColor" d="M50 3q15 26 36 47-21 21-36 47-15-26-36-47Q35 29 50 3Z"/></symbol>
@@ -51,6 +53,9 @@
       <symbol id="u-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="u-hide" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12ZM4 4l16 16"/></symbol>
       <symbol id="u-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 5a3.3 3.3 0 0 1 0 6.4M18 14c2.3.8 3.5 3 3.5 6"/></symbol>
+      <symbol id="u-send" viewBox="0 0 24 24"><path d="M4 12h15M13 5.500l6.500 6.500-6.500 6.500"/></symbol>
+      <symbol id="u-star" viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.8Z"/></symbol>
+      <symbol id="u-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.500 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9" /></symbol>
       <symbol id="u-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
       <symbol id="u-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.1M15 9.5v.1"/></symbol>
     </g>
