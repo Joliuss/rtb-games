@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RTB GAMES · บอร์ดเกมออนไลน์เล่นกับเพื่อน</title>
-<meta name="description" content="เล่นการ์ดเกมกับเพื่อนได้ถึง 30 คน บนคอมหรือมือถือ ไม่ต้องสมัคร ไม่ต้องติดตั้ง">
+<title>RTB GAMES</title>
+<meta name="claude:search" content="RTB GAMES เว็บเลือกเล่นบอร์ดเกม เกมแรกคือ RTB Clash การ์ดเกมจับคู่สีและตัวเลขแนวเดียวกับ UNO มีโหมด Classic และ No Mercy ใส่ชื่อแล้วเล่นกับบอท หรือสร้างห้องเล่นออนไลน์เรียลไทม์ได้ถึง 30 คน โต๊ะสีเขียวเข้มหรือแดงเข้ม การ์ดสีสดพร้อมแอนิเมชัน. Multiplayer color-matching card game with bots.">
+<meta name="description" content="เล่นการ์ดเกมกับเพื่อนได้ถึง 30 คน บนคอมหรือมือถือ จะเล่นกับเพื่อนหรือกับบอทก็ได้">
 <meta name="theme-color" content="#0c3138">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/mitr-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -48,11 +49,11 @@
 
 <!-- หน้าแรก: เลือกเกม -->
 <main class="screen" id="home">
-  <header class="brand-bar"><span class="logo">RTB<i>GAMES</i></span><button class="icon-btn" data-do="mute" aria-label="เปิดหรือปิดเสียง"><svg><use href="#u-sound"/></svg></button></header>
+  <header class="brand-bar"><span class="logo">RTB<i>GAMES</i></span><claude-people></claude-people><claude-share></claude-share><button class="icon-btn" data-do="mute" aria-label="เปิดหรือปิดเสียง"><svg><use href="#u-sound"/></svg></button></header>
   <section class="hero">
     <div class="hero-copy">
       <h1>ชวนเพื่อนมาล้อมวง<br>แล้วเปิดศึกการ์ด</h1>
-      <p>เล่นพร้อมกันได้ถึง 30 คน <span>ทั้งคอมและมือถือ</span> <span>ไม่ต้องสมัคร</span> <span>ไม่ต้องติดตั้ง</span></p>
+      <p>เล่นพร้อมกันได้ถึง 30 คน <span>ทั้งคอมและมือถือ</span> <span>จะเล่นกับเพื่อนหรือบอทก็ได้</span></p>
       <label class="field" for="name">ชื่อของคุณ
         <input id="name" maxlength="14" autocomplete="nickname" placeholder="เช่น ต้นข้าว" enterkeyhint="done">
         <small class="field-err" id="name-err" role="alert"></small>
@@ -77,6 +78,7 @@
       <button class="btn gold" data-do="create">สร้างห้อง</button>
       <button class="btn paper" data-do="solo">เล่นกับบอท</button>
     </div>
+    <section id="open-rooms" hidden><h2 class="h-sm">ห้องที่เปิดอยู่ตอนนี้</h2><ul id="open-list"></ul></section>
     <form class="join" id="join-form">
       <label for="code">มีรหัสห้องแล้ว</label>
       <div><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC23"><button class="btn jade">เข้าห้อง</button></div>
@@ -86,7 +88,7 @@
 
 <!-- ล็อบบี้ -->
 <main class="screen" id="lobby">
-  <header class="brand-bar"><button class="icon-btn" data-do="leave" aria-label="ออกจากห้อง"><svg><use href="#u-back"/></svg></button><span class="logo">RTB<i>CLASH</i></span><button class="icon-btn" data-do="rules" aria-label="กติกา"><svg><use href="#u-help"/></svg></button></header>
+  <header class="brand-bar"><button class="icon-btn" data-do="leave" aria-label="ออกจากห้อง"><svg><use href="#u-back"/></svg></button><span class="logo">RTB<i>CLASH</i></span><claude-share></claude-share><button class="icon-btn" data-do="rules" aria-label="กติกา"><svg><use href="#u-help"/></svg></button></header>
   <div class="wrap lobby-grid">
     <section class="lobby-side">
       <div class="ticket" id="ticket"></div>
@@ -129,7 +131,7 @@
 <div id="fx" aria-hidden="true"></div>
 <canvas id="particles" aria-hidden="true"></canvas>
 <div id="toasts" role="status" aria-live="polite"></div>
-<dialog id="modal"></dialog>
+<dialog id="modal" tabindex="-1"></dialog>
 <noscript>เกมนี้ต้องเปิดใช้ JavaScript</noscript>
 </body>
 </html>

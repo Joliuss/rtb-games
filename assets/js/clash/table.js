@@ -67,7 +67,7 @@ export class Table {
     if (v.turn === v.you && v.phase !== 'over' && (!prev || prev.turn !== v.turn)) {
       sfx('turn');
       if (document.hidden) document.title = 'ถึงตาคุณแล้ว! · RTB GAMES';
-      navigator.vibrate?.(40);
+      if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40);
     }
     if (v.phase === 'over' && !$('#modal').classList.contains('result')) this.resultT = setTimeout(() => this.onOver?.(), first ? 100 : 1700);
   }
@@ -285,6 +285,8 @@ export class Table {
   }
 
   // ---------- คำสั่ง ----------
+  /** แนบเลขตาที่เห็นอยู่ เพื่อให้ host ทิ้งคำสั่งที่มาช้าหรือซ้ำ */
+  send(a) { this.room()?.send({ ...a, s: this.v.seq }); }
   async tap(id, e) {
     const { v } = this;
     if (!this.mine) return;
@@ -298,9 +300,9 @@ export class Table {
     const card = v.hand.find(c => c.id === id), a = { type: 'play', id }, seq = v.seq;
     if (card.c === 'w' && card.k !== 'roul') { a.color = await this.askColour('เปลี่ยนเป็นสีไหน'); if (!a.color) return; }
     if (v.mode === 'nomercy' && card.k === '7' && v.hand.length > 1) { a.target = await this.askTarget(); if (!a.target) return; }
-    if (this.v?.seq === seq) this.room().send(a);
+    if (this.v?.seq === seq) this.send(a);
   }
-  draw() { if (this.mine && this.v.phase === 'play') this.room().send({ type: 'draw' }); }
+  draw() { if (this.mine && this.v.phase === 'play') this.send({ type: 'draw' }); }
   async command(a) {
     if (a === 'draw') return this.draw();
     if (a === 'roulette') return this.askRoulette();
@@ -309,7 +311,7 @@ export class Table {
       if (i != null) this.room()?.emote(+i);
       return;
     }
-    this.room().send({ type: a });
+    this.send({ type: a });
   }
   askColour(title) {
     const mine = {};
@@ -323,7 +325,7 @@ export class Table {
   async askRoulette() {
     if (!this.v || !this.mine || this.v.phase !== 'roulette' || $('#modal').open) return;
     const color = await this.askColour('รูเล็ตสี! จั่วจนกว่าจะเจอสีที่เลือก');
-    if (color && this.mine && this.v.phase === 'roulette') this.room().send({ type: 'roulette', color });
+    if (color && this.mine && this.v.phase === 'roulette') this.send({ type: 'roulette', color });
   }
 
   // ---------- แอนิเมชันจาก event ----------
@@ -345,7 +347,7 @@ export class Table {
           const c = center(to), hue = e.card.c === 'w' ? HUES : [SUIT[e.card.c].hex, PAPER];
           burst(c.x, c.y, hue, e.card.c === 'w' ? 26 : 12, e.card.c === 'w' ? 380 : 220);
         });
-        if (e.extra) setTimeout(() => callout('ทิ้งทั้งสี', 'gold', `${this.name(e.p)} ทิ้งเพิ่มอีก ${e.extra} ใบ`), 380);
+        if (e.extra) setTimeout(() => this.v && callout('ทิ้งทั้งสี', 'gold', `${this.name(e.p)} ทิ้งเพิ่มอีก ${e.extra} ใบ`), 380);
         wait = 340;
       } else if (e.t === 'draw') {
         later(() => {

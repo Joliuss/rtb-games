@@ -36,12 +36,15 @@ GitHub Pages รันเซิร์ฟเวอร์ไม่ได้ ผู
 - การจับคู่ห้องใช้เซิร์ฟเวอร์ฟรีของ PeerJS ถ้าต้องการใช้ของตัวเอง แก้ `assets/js/config.js`
 - เครือข่ายบางแห่ง เช่น บริษัทหรือโรงเรียน อาจบล็อก WebRTC
 
+เมื่อเปิดเป็นหน้าเว็บบน claude.ai เกมจะใช้ระบบห้องของ Claude (`assets/js/net-claude.js`) แทน WebRTC โดยเข้ารหัสไพ่ในมือแยกรายคน ผู้เล่นออนไลน์ต้องล็อกอินและได้รับแชร์หน้านั้น
+
 ## โครงสร้าง
 
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `assets/js/app.js` | หน้าเลือกเกม เมนู ล็อบบี้ (เพิ่มเกมใหม่ที่ `GAMES`) |
-| `assets/js/net.js` | การเชื่อมต่อ WebRTC |
+| `assets/js/net.js` | การเชื่อมต่อ WebRTC (GitHub Pages) |
+| `assets/js/net-claude.js` · `clash/codec.js` | การเชื่อมต่อผ่านห้องของ Claude และการย่อข้อมูล |
 | `assets/js/clash/engine.js` | กติกาเกมทั้งหมด ไม่ขึ้นกับหน้าจอ |
 | `assets/js/clash/room.js` | ห้อง เวลา บอท การกลับเข้าห้อง |
 | `assets/js/clash/table.js` · `cards.js` | โต๊ะเกมและลายการ์ด |

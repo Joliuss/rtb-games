@@ -28,6 +28,7 @@ export function modal(html, { cls = '', lock = false } = {}) {
   d.innerHTML = `<div class="sheet">${html}</div>`;
   d.dataset.lock = lock ? '1' : '';
   d.showModal();
+  d.focus(); // ไม่ให้เบราว์เซอร์ไปโฟกัสกล่องเลื่อนหรือปุ่มแรกเอง
   return new Promise(ok => { modalDone = ok; });
 }
 export function closeModal(v = null) {

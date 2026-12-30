@@ -4,6 +4,8 @@ import { Table } from './clash/table.js';
 import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './clash/room.js';
 import { MAX_PLAYERS } from './clash/engine.js';
 import { netError } from './net.js';
+import { onClaude, watchRooms } from './net-claude.js';
+import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
 
 // เพิ่มเกมใหม่: ใส่รายการที่นี่ แล้วชี้ open ไปหน้าจอของเกมนั้น
@@ -15,10 +17,10 @@ const MODES = {
   nomercy: { name: 'No Mercy', text: 'โหดสุดทาง ไม่มีคำว่าปรานี', points: ['ซ้อน +2 ถึง +10 ได้ไม่จำกัด', 'จั่วจนกว่าจะลงได้', 'ถือครบ 25 ใบ ตกรอบ'], cards: [{ c: 'r', k: 'd4' }, { c: 'w', k: 'wd10' }, { c: 'b', k: 'all' }] },
 };
 
-let room = null, lobby = null, mode = localStorage.getItem('rtb.mode') === 'nomercy' ? 'nomercy' : 'classic';
+let room = null, lobby = null, mode = local.get('rtb.mode') === 'nomercy' ? 'nomercy' : 'classic';
 const table = new Table(() => room);
 const nameInput = $('#name');
-nameInput.value = localStorage.getItem('rtb.name') || '';
+nameInput.value = local.get('rtb.name') || '';
 
 // ---------- หน้าแรก ----------
 $('#hero-cards').innerHTML = [{ c: 'g', k: '3' }, { c: 'y', k: 'skip' }, { c: 'w', k: 'wd10' }, { c: 'r', k: '8' }, { c: 'b', k: 'd2' }]
@@ -26,17 +28,17 @@ $('#hero-cards').innerHTML = [{ c: 'g', k: '3' }, { c: 'y', k: 'skip' }, { c: 'w
 $('#games').innerHTML = GAMES.map(g => `<button class="game" data-game="${g.id}">
   <span class="mini">${g.cards.map((c, i) => `<i style="--i:${i - 1}">${cardSVG(c)}</i>`).join('')}</span>
   <span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${g.meta}</small></span></button>`).join('')
-  + `<div class="game soon"><span class="mini"><i style="--i:0">${BACK}</i></span><span class="game-t"><b>เกมต่อไป</b><span>กำลังออกแบบอยู่ ติดตามได้ที่นี่</span></span></div>`;
+  + `<div class="game soon"><span class="mini"><i style="--i:0">${BACK}</i></span><span class="game-t"><b>เกมต่อไป</b><span>กำลังออกแบบอยู่</span></span></div>`;
 
 function needName() {
   const n = cleanName(nameInput.value);
-  if (n) { localStorage.setItem('rtb.name', n); nameInput.value = n; $('#name-err').textContent = ''; return n; }
+  if (n) { local.set('rtb.name', n); nameInput.value = n; $('#name-err').textContent = ''; return n; }
   show('home');
   $('#name-err').textContent = 'ใส่ชื่อก่อนเข้าเล่น';
   nameInput.focus();
   return null;
 }
-nameInput.addEventListener('input', () => { $('#name-err').textContent = ''; });
+nameInput.addEventListener('input', () => { $('#name-err').textContent = ''; local.set('rtb.name', nameInput.value); });
 nameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && needName()) { nameInput.blur(); enter(); } });
 
 /** หลังใส่ชื่อ: ถ้ามาจากลิงก์ชวนให้เข้าห้องเลย */
@@ -44,8 +46,8 @@ function enter() {
   const code = codeFromURL();
   if (code) join(code); else GAMES[0].open();
 }
-const codeFromURL = () => cleanCode(new URLSearchParams(location.hash.slice(1)).get('room'));
-const setURL = code => history.replaceState(null, '', location.pathname + location.search + (code ? '#room=' + code : ''));
+const codeFromURL = () => cleanCode(location.hash.match(/^#r-(\w{5})$/)?.[1]);
+const setURL = code => { if (codeFromURL() !== code) location.replace(code ? '#r-' + code : '#'); };
 
 // ---------- โหมด ----------
 function modeCards(sel, disabled) {
@@ -57,7 +59,7 @@ function pickMode(m) {
   sfx('tap');
   if (document.body.dataset.screen === 'lobby') { if (room?.isHost) room.setMode(m); return; }
   mode = m;
-  localStorage.setItem('rtb.mode', m);
+  local.set('rtb.mode', m);
   document.body.dataset.mode = m;
   $('#menu-modes').innerHTML = modeCards(m);
   $(`#menu-modes [data-mode-pick="${m}"]`).focus({ preventScroll: true });
@@ -105,13 +107,13 @@ function join(code) {
   if (code.length !== 5) { toast('รหัสห้องมี 5 ตัว', true); $('#code').focus(); return; }
   const n = needName();
   if (!n) { setURL(code); toast(`ใส่ชื่อแล้วกด Enter หรือเลือกเกมเพื่อเข้าห้อง ${code}`); return; }
-  sessionStorage.setItem('rtb.joined', code);
+  session.set('rtb.joined', code);
   connect(() => new GuestRoom(code, n, onMsg), `กำลังเข้าห้อง ${code}…`);
 }
 function leaveNow() {
   room?.leave();
   room = lobby = null;
-  sessionStorage.removeItem('rtb.joined');
+  session.del('rtb.joined');
   setURL('');
   table.reset();
   closeModal();
@@ -151,12 +153,12 @@ function onMsg(m) {
 }
 
 // ---------- ล็อบบี้ ----------
-const inviteURL = () => location.origin + location.pathname + '#room=' + lobby.code;
+const inviteURL = () => (onClaude() && window.RTB_SHARE_URL || location.origin + location.pathname) + '#r-' + lobby.code;
 function renderLobby() {
   const { members, host, you, opts } = lobby, isHost = room?.isHost;
   if (document.body.dataset.screen === 'lobby') document.body.dataset.mode = lobby.mode;
   $('#ticket').innerHTML = lobby.online
-    ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}ส่งลิงก์ชวนเพื่อน</button>`
+    ? `<small>รหัสห้อง</small><strong>${esc(lobby.code)}</strong><button class="btn gold sm" data-do="invite">${icon('link')}${onClaude() ? 'คัดลอกลิงก์ชวน' : 'ส่งลิงก์ชวนเพื่อน'}</button>${onClaude() ? '<span class="hint">เพื่อนต้องได้รับแชร์หน้านี้ก่อน กดปุ่มแชร์ที่มุมบน</span>' : ''}`
     : '<small>ห้องส่วนตัว</small><strong class="th">เล่นกับบอท</strong><span>เล่นคนเดียวได้แม้ไม่มีเน็ต</span>';
   $('#lobby-modes').innerHTML = modeCards(lobby.mode, !isHost);
   const seg = (k, label, list, dis) => `<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-opt="${k}" data-val="${v}" aria-pressed="${opts[k] === v}" ${!isHost || dis ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>`;
@@ -176,8 +178,8 @@ function renderLobby() {
 }
 async function invite() {
   const url = inviteURL(), text = `มาเล่น RTB Clash กัน รหัสห้อง ${lobby.code}`;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'RTB GAMES', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } catch { modal(`<h2>ลิงก์ชวนเพื่อน</h2><p class="url">${esc(url)}</p><div class="row"><button class="btn paper" data-v="1">ปิด</button></div>`); }
+  if (!onClaude() && navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'RTB GAMES', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(onClaude() ? `${text}\n${url}` : url); toast('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } catch { modal(`<h2>ลิงก์ชวนเพื่อน</h2><p class="url">${esc(url)}</p><div class="row"><button class="btn paper" data-v="1">ปิด</button></div>`); }
 }
 
 // ---------- จบรอบ ----------
@@ -227,22 +229,32 @@ document.addEventListener('click', e => {
   else if (d.opt) room.setOpt(d.opt, JSON.parse(d.val));
   else if (d.bots) room.addBots(+d.bots);
   else if (d.kick) room.kick(d.kick);
+  else if (d.join) join(d.join);
 });
 $('#join-form').addEventListener('submit', e => { e.preventDefault(); join($('#code').value); });
 $('#code').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'RTB GAMES · บอร์ดเกมออนไลน์เล่นกับเพื่อน'; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'RTB GAMES'; });
 addEventListener('beforeunload', e => { if (room?.online && lobby?.playing) e.preventDefault(); });
+
+// ---------- ห้องที่เปิดอยู่ (เฉพาะบนเว็บ Claude) ----------
+if (onClaude()) {
+  watchRooms(list => {
+    $('#open-rooms').hidden = !list.length;
+    $('#open-list').innerHTML = list.map(r => `<li><button data-join="${esc(cleanCode(r.code))}"><b>ห้องของ ${esc(cleanName(r.name) || 'เพื่อน')}</b><span>${MODES[r.mode].name} · ${Math.min(MAX_PLAYERS, r.count)} คน${r.playing ? ' · กำลังเล่น' : ''}</span></button></li>`).join('');
+  });
+}
 
 // ---------- กลับเข้าห้องหลังรีเฟรช ----------
 (async function boot() {
   const saved = savedHost(), code = codeFromURL();
   if (saved && (!code || code === saved.data.code)) {
+    if (!saved.online) { room = new HostRoom('', onMsg, saved); await room.open(false); return; }
     // รหัสเดิมอาจยังค้างที่ broker สักครู่หลังรีเฟรช
     modal(`<div class="loading"><div class="spin">${BACK}</div><h2>กำลังเปิดห้องเดิม…</h2></div>`, { lock: true });
     for (let i = 0; i < 8; i++) {
       const r = new HostRoom('', onMsg, saved);
       room = r;
-      try { await r.open(true); if (lobby?.playing || $('#modal .loading')) closeModal(); return; } catch (e) {
+      try { await r.open(true, true); if (lobby?.playing || $('#modal .loading')) closeModal(); return; } catch (e) {
         if (e.type !== 'unavailable-id') break;
         await new Promise(ok => setTimeout(ok, 2500));
       }
@@ -255,7 +267,7 @@ addEventListener('beforeunload', e => { if (room?.online && lobby?.playing) e.pr
   }
   if (code) {
     $('#code').value = code;
-    if (nameInput.value && sessionStorage.getItem('rtb.joined') === code) join(code);
+    if (nameInput.value && session.get('rtb.joined') === code) join(code);
     else { nameInput.focus(); toast(`เพื่อนชวนเข้าห้อง ${code} ใส่ชื่อแล้วกดเลือกเกม`); }
   }
 })();

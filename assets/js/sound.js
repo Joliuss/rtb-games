@@ -1,7 +1,9 @@
 // เสียงสังเคราะห์จาก WebAudio — ไม่ต้องโหลดไฟล์เสียง
-let ac, muted = localStorage.getItem('rtb.mute') === '1';
+import { local } from './store.js';
+
+let ac, muted = local.get('rtb.mute') === '1';
 export const isMuted = () => muted;
-export function toggleMute() { muted = !muted; localStorage.setItem('rtb.mute', muted ? '1' : '0'); return muted; }
+export function toggleMute() { muted = !muted; local.set('rtb.mute', muted ? '1' : '0'); return muted; }
 addEventListener('pointerdown', () => {
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { /* ไม่มีเสียงก็เล่นได้ */ }
 });

@@ -79,6 +79,7 @@ body[data-colour=b] #table{--glow:var(--blue)}
 .catch{max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:block}
 @keyframes pulse{to{transform:scale(1.08)}}
 #hand{--cw:78px;position:relative;height:calc(var(--cw)*1.5 + 44px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
+#hand:not(.scroll){overflow:visible}
 #hand::-webkit-scrollbar,#seats::-webkit-scrollbar{display:none}
 .card{position:absolute;left:0;top:20px;width:var(--cw);aspect-ratio:2/3;padding:0;border-radius:10px;transition:transform .32s var(--out)}
 .card span{display:block;transition:transform .16s var(--out)}
