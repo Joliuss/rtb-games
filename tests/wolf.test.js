@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROLES, WOLVES, recommend, problem, balance, countRoles } from '../assets/js/wolf/roles.js';
-import { newGame, tick, apply, botAct, viewFor, waitsFor, alive, byId, ask, say, readMsg, isWolf, DEFAULT_OPTS } from '../assets/js/wolf/engine.js';
+import { newGame, tick, apply, botAct, viewFor, waitsFor, alive, byId, ask, say, readMsg, readLog, isWolf, DEFAULT_OPTS } from '../assets/js/wolf/engine.js';
 
 const people = n => Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: 'คน' + (i + 1) }));
 /** วงที่กำหนดบทบาทเอง */
@@ -116,4 +116,14 @@ test('กรรมการเห็นทุกอย่างแต่ไม�
 test('แม่เฒ่าปิดปาก: พิมพ์ไม่ได้หนึ่งวัน', () => {
   const g = table(['wolf', 'silencer', 'seer', 'villager', 'villager', 'villager']); act(g, 'p2', 'p4'); act(g, 'p1', 'p6'); night(g); tick(g);
   assert.throws(() => say(g, 'p4', 'ฮัลโหล')); assert.ok(say(g, 'p5', 'x')); tick(g); tick(g); tick(g); assert.equal(g.phase, 'night'); assert.ok(say(g, 'p4', 'โน้ต'));
+});
+test('แชทฝูงใช้ได้ทั้งกลางวันกลางคืน และคนอื่นไม่เห็น', () => {
+  const g = table(['wolf', 'cub', 'seer', 'minion', 'girl', 'medium', 'villager', 'witch']);
+  g.phase = 'day'; // ข้ามคืนไปตรงๆ ให้ทุกคนยังอยู่ครบ (ถ้าไม่เลือกเหยื่อ เกมจะสุ่มให้)
+  assert.equal(say(g, 'p1', 'สวัสดีครับ').ch, 'day');
+  const m = say(g, 'p1', 'โหวต p3 กัน', true); assert.equal(m.ch, 'wolf');
+  assert.ok(readMsg(g, 'p2', m)); for (const id of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'zz']) { assert.equal(readMsg(g, id, m), null, id); assert.ok(!JSON.stringify(readLog(g, id)).includes('โหวต p3'), id); }
+  assert.equal(say(g, 'p7', 'แอบส่ง', true).ch, 'note'); // คนที่ไม่ใช่หมาป่าส่งช่องลับ ได้แค่โน้ตของตัวเอง
+  byId(g, 'p1').mute = true; assert.throws(() => say(g, 'p1', 'x')); assert.equal(say(g, 'p1', 'คุยกับฝูงได้', true).ch, 'wolf');
+  byId(g, 'p2').alive = false; assert.equal(say(g, 'p2', 'ตายแล้ว', true).ch, 'dead');
 });

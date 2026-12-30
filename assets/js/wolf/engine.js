@@ -238,22 +238,23 @@ export function waitsFor(g, pid) {
 
 // ---------- แชท ----------
 const DAYTIME = ['reveal', 'dawn', 'day', 'vote', 'verdict', 'shoot', 'bang', 'over'];
-/** ห้องแชทที่คนนี้พิมพ์ได้ตอนนี้ (null = พิมพ์ไม่ได้) */
-export function channel(g, pid) {
+/** ห้องแชทที่คนนี้พิมพ์ได้ตอนนี้ (null = พิมพ์ไม่ได้); sec = พิมพ์ในช่องลับ หมาป่าคุยกับฝูงได้ทั้งกลางวันกลางคืน */
+export function channel(g, pid, sec) {
   if (g.phase === 'over') return 'day';
   if (pid === g.mod) return 'mod';
   const p = byId(g, pid);
   if (!p) return null;
   if (!p.alive) return 'dead';
-  if (DAYTIME.includes(g.phase)) return p.mute ? null : 'day';
+  if (DAYTIME.includes(g.phase)) return sec ? (isWolf(p) ? 'wolf' : 'note') : p.mute ? null : 'day';
   return isWolf(p) ? 'wolf' : p.role === 'medium' ? 'dead' : 'note';
 }
-export function say(g, pid, text) {
+export function say(g, pid, text, sec) {
   text = String(text || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, ' ').trim().slice(0, 160);
-  const ch = channel(g, pid);
+  const ch = channel(g, pid, sec);
   if (!text) return null;
   if (!ch) throw new Error(byId(g, pid) ? 'คุณถูกปิดปากวันนี้ พิมพ์ไม่ได้' : 'ผู้ชมพิมพ์ไม่ได้');
   const m = { i: ++g.lid, p: pid, ch, d: g.day, text };
+  if (ch === 'wolf' && DAYTIME.includes(g.phase)) m.sun = 1; // เด็กแอบฟังได้ยินเฉพาะตอนกลางคืน
   g.log.push(m);
   if (g.log.length > 260) g.log.splice(0, 60);
   if (ch === 'day' && g.phase !== 'over') hear(g, pid, text);
@@ -267,7 +268,7 @@ export function readMsg(g, pid, m) {
   if (!p) return null;
   if (m.ch === 'dead') return !p.alive || p.role === 'medium' ? m : null;
   if (isWolf(p) && m.i > (p.since || 0)) return m;
-  return p.role === 'girl' && p.alive ? { ...m, p: '?' } : null;
+  return p.role === 'girl' && p.alive && !m.sun ? { ...m, p: '?' } : null;
 }
 export const readLog = (g, pid) => g.log.map(m => readMsg(g, pid, m)).filter(Boolean).slice(-120);
 /** กุญแจสิทธิ์การอ่าน เปลี่ยนเมื่อไรต้องส่งแชทให้ใหม่ทั้งชุด */

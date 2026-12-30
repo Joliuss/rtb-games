@@ -12,7 +12,7 @@ function deliver(room, g, msg) {
 }
 /** ส่งข้อความที่ยังไม่ได้ส่ง (คำพูดและข่าวของเกม) ให้คนที่มีสิทธิ์อ่าน */
 function flush(room, g) { for (const m of g.log) if (m.i > (g.told || 0)) deliver(room, g, m); g.told = g.lid; }
-function speak(room, g, pid, text) { if (say(g, pid, text)) { flush(room, g); room.save(); } }
+function speak(room, g, pid, text, sec) { if (say(g, pid, text, sec)) { flush(room, g); room.save(); } }
 function hello(room, m) { if (room.game) room.emit(m, { t: 'chat', all: true, list: readLog(room.game, m.id) }); }
 
 function botsGo(room, g) {
@@ -45,7 +45,7 @@ export default {
       const now = Date.now();
       if (now - (who.saidAt || 0) < 500) return true;
       who.saidAt = now;
-      speak(room, g, who.id, a.text);
+      speak(room, g, who.id, a.text, a.sec === true);
       return true;
     }
     if (a.type !== 'mod') return false;

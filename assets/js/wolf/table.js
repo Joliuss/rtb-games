@@ -3,13 +3,14 @@ import { $, esc, icon, modal, closeModal } from '../ui.js';
 import { Table, AV, initial } from '../table.js';
 import { BACK } from '../clash/cards.js';
 import { cover, peekable, isHidden, showSwitch } from '../peek.js';
-import { ROLES, TEAMS } from './roles.js';
+import { ROLES, TEAMS, WOLVES } from './roles.js';
 import { roleSVG, roleFace } from './art.js';
 import { SKY } from './sky.js';
 import { callout, confetti, burst, center, shake, calm } from '../fx.js';
 import { sfx } from '../sound.js';
 import { emojiPanel, onlyEmoji } from '../emoji.js';
 
+const WOLF = roleFace('wolf'), isPack = r => WOLVES.includes(r);
 const TIME = { reveal: 'dusk', night: 'night', witch: 'night', dawn: 'day', day: 'day', vote: 'dusk', verdict: 'dusk', shoot: 'dusk', bang: 'dusk', over: 'day' };
 const HOW = { vote: 'ถูกโหวตออก', shot: 'ถูกนายพรานยิง', love: 'ตรอมใจตามคนรัก', bite: 'ถูกหมาป่ากัด', stab: 'ถูกฆาตกรแทง', poison: 'โดนยาพิษ' };
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -18,7 +19,8 @@ const small = matchMedia('(max-width: 899px) and (min-height: 561px)');
 export class WolfTable extends Table {
   centerHTML = `<div id="sky">${SKY}</div><div id="phase"><b></b><span></span></div><div id="news"></div>`;
   dockHTML = `<div id="wf"><button id="wf-card" aria-label="ไพ่บทบาทของคุณ แตะเพื่อเปิดดู กดค้างเพื่อแง้ม"></button><div id="wf-text"></div><div id="wf-acts"></div></div>
-    <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec">โน้ตลับ</button>${showSwitch()}</div>
+    <section id="chat" aria-label="แชท"><div class="tabs" role="tablist"><button role="tab" data-tab="day">วงสนทนา<i></i></button><button role="tab" data-tab="sec"><span class="pub">ช่องลับ</span><span class="own"></span><i></i></button>${showSwitch()}</div>
+    <div id="pack"></div>
     <div id="log" tabindex="0"><ol></ol><p class="veil">กดค้างเพื่ออ่าน</p></div>
     <div id="emo" aria-label="เลือกอีโมจิ" hidden></div>
     <form id="say"><input maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="พิมพ์ข้อความ"><button type="button" class="emo-btn" aria-label="อีโมจิ" aria-expanded="false" aria-controls="emo">${icon('smile')}</button><button class="btn gold sm" aria-label="ส่ง">${icon('send')}</button></form></section>`;
@@ -28,10 +30,11 @@ export class WolfTable extends Table {
   lines = [];
   tab = 'day';
   unread = 0;
+  secret = 0;
   lastSay = 0;
 
   bind() {
-    const t = $('#table'), all = on => t.classList.toggle('peeking', on);
+    const t = $('#table'), all = on => { const l = $('#log'), end = l.scrollHeight - l.scrollTop - l.clientHeight < 8; t.classList.toggle('peeking', on); if (end) this.toEnd(); };
     $('#seats').onclick = e => { const b = e.target.closest('[data-p]'); if (b) this.tapSeat(b.dataset.p); };
     $('#wf-acts').onclick = e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) this.press(b.dataset.a); };
     $('#wf-card').onclick = () => this.openCard();
@@ -58,12 +61,12 @@ export class WolfTable extends Table {
   reset() {
     super.reset();
     this.emoji?.close();
-    Object.assign(this, { picks: [], star: false, heal: false, lines: [], tab: 'day', unread: 0, builtFor: '', endAt: 0 });
+    Object.assign(this, { picks: [], star: false, heal: false, lines: [], tab: 'day', unread: 0, secret: 0, builtFor: '', endAt: 0 });
     delete document.body.dataset.time;
     delete document.body.dataset.typing;
     for (const id of ['wf-card', 'wf-text', 'wf-acts', 'news']) if ($('#' + id)) { $('#' + id).innerHTML = ''; delete $('#' + id).dataset.key; }
   }
-  onHide() { this.render(); }
+  onHide() { this.render(); this.renderChat(); }
   showEmote() {}
   name(id) { return id === '?' ? 'หมาป่าตัวหนึ่ง' : this.v.players.find(p => p.id === id)?.name ?? this.members?.find(m => m.id === id)?.name ?? ''; }
   seatRect(id) { return this.seats.get(id)?.querySelector('.av').getBoundingClientRect(); }
@@ -83,7 +86,7 @@ export class WolfTable extends Table {
       this.picks = v.me?.pick?.to || [];
       this.star = this.heal = false;
       this.fake = false;
-      this.tab = (v.phase === 'night' || v.phase === 'witch') && v.me?.alive ? 'sec' : 'day';
+      if (!(this.tab === 'sec' && v.me?.alive && $('#say input').value.trim())) this.tab = (v.phase === 'night' || v.phase === 'witch') && v.me?.alive ? 'sec' : 'day';
       if ($('#modal').classList.contains('role')) closeModal();
       this.renderNews(first);
     }
@@ -102,7 +105,7 @@ export class WolfTable extends Table {
       const el = document.createElement('button');
       el.className = 'seat' + (p.id === you ? ' self' : '');
       el.dataset.p = p.id;
-      el.innerHTML = `<span class="av" style="--h:${AV[i % AV.length]}"><span>${esc(initial(p.name))}</span><b class="n" hidden></b></span><span class="nm">${esc(p.name)}</span><span class="sub"></span><span class="sub secret"></span>`;
+      el.innerHTML = `<span class="av" style="--h:${AV[i % AV.length]}"><span>${esc(initial(p.name))}</span><b class="n" hidden></b><i class="fang">${WOLF}</i></span><span class="nm">${esc(p.name)}</span><span class="sub"></span><span class="sub secret"></span>`;
       box.append(el);
       this.seats.set(p.id, el);
     });
@@ -156,6 +159,7 @@ export class WolfTable extends Table {
       if (el.dataset.key === key) continue;
       el.dataset.key = key;
       el.classList.toggle('dead', !p.alive);
+      el.classList.toggle('mate', this.isMate(p));
       el.classList.toggle('pick', picked);
       el.classList.toggle('can', pool.has(p.id));
       el.classList.toggle('away', this.isAway(p.id));
@@ -169,6 +173,8 @@ export class WolfTable extends Table {
       badge.hidden = !n;
     }
   }
+  /** เพื่อนร่วมฝูงของหมาป่า (host ส่งบทบาทมาให้เฉพาะคนในฝูง) */
+  isMate(p) { const { v } = this; return isPack(v.me?.role) && v.phase !== 'over' && p.id !== v.you && isPack(p.role) && !this.publicRole(p); }
   tapSeat(id) {
     const { v } = this;
     if (!this.pool().includes(id)) return;
@@ -291,6 +297,7 @@ export class WolfTable extends Table {
     const notes = [
       me.was !== me.role && `เดิมคุณคือ${ROLES[me.was].name}`,
       mates.length && `${me.role === 'mason' ? 'พี่น้องของคุณ' : me.role === 'minion' ? 'หมาป่าที่คุณรับใช้' : 'พวกเดียวกัน'}: ${mates.map(p => `<b>${esc(p.name)}</b>`).join(', ')}`,
+      isPack(me.role) && `คุยกับฝูงได้ตลอดเกมที่แท็บ <b>ช่องลับ</b> ในแชท คนอื่นไม่เห็น`,
       me.love && `คู่รักของคุณคือ <b>${esc(this.name(me.love))}</b> ถ้าคนหนึ่งตาย อีกคนตายตาม`,
       me.charm && 'คุณถูกคนเป่าปี่สะกดแล้ว',
       ...me.info.map(x => `คืนที่ ${x.d}: ${this.infoText(x)}`),
@@ -335,22 +342,28 @@ export class WolfTable extends Table {
     if (m.all) { this.lines = [...m.list]; this.unread = 0; } else this.lines.push(...fresh);
     if (this.lines.length > 260) this.lines.splice(0, 60);
     if (!this.v) return;
-    if (!m.all) for (const x of fresh) if (!this.isSec(x) && !x.sys && x.p !== this.v.you) { if (this.tab !== 'day') this.unread++; sfx('msg'); }
+    if (!m.all) for (const x of fresh) if (!x.sys && x.p !== this.v.you) { if (this.isSec(x)) { if (this.tab !== 'sec') this.secret++; } else if (this.tab !== 'day') this.unread++; sfx('msg'); }
     this.renderChat();
   }
   /** คนตาย (และทุกคนตอนจบเกม) เห็นแชทคนตายรวมอยู่ในวงสนทนา คนเป็นที่คุยกับคนตายได้ยังแยกแท็บกันพลาด */
   isSec(x) { const v = this.v, ghost = v && (v.phase === 'over' || (v.me && !v.me.alive)); return x.ch !== 'day' && x.ch !== 'mod' && !(x.ch === 'dead' && ghost); }
   speak(text) {
-    const wait = Math.max(0, this.lastSay + 560 - Date.now());
+    const { v } = this, alive = v.me?.alive && v.phase !== 'over', sec = !!alive && (this.tab === 'sec' || v.phase === 'night' || v.phase === 'witch'), wait = Math.max(0, this.lastSay + 560 - Date.now());
     this.lastSay = Date.now() + wait;
-    setTimeout(() => this.room()?.send({ type: 'say', text }), wait);
+    setTimeout(() => this.room()?.send({ type: 'say', text, sec }), wait); // ผูกช่องไว้ตั้งแต่ตอนกดส่ง ข้อความลับที่ส่งคาบเกี่ยวฟ้าสางจะไม่หลุดเข้าวงใหญ่
+    if (this.tab !== (sec ? 'sec' : 'day')) { this.tab = sec ? 'sec' : 'day'; this.renderChat(); }
   }
   toEnd() { const l = $('#log'); requestAnimationFrame(() => { l.scrollTop = l.scrollHeight; }); }
   renderChat() {
     const { v } = this, me = v.me, night = v.phase === 'night' || v.phase === 'witch', sec = this.tab === 'sec', log = $('#log'), ol = log.firstElementChild;
-    if (this.tab === 'day') this.unread = 0;
+    if (sec) this.secret = 0; else this.unread = 0;
     document.querySelectorAll('.tabs [role=tab]').forEach(b => { const on = b.dataset.tab === this.tab; b.setAttribute('aria-selected', on); });
-    $('.tabs i').textContent = this.unread || '';
+    $('[data-tab=day] i').textContent = this.unread || '';
+    $('[data-tab=sec] i').textContent = this.secret || '';
+    const pack = isPack(me?.role) && v.phase !== 'over', mates = v.players.filter(p => this.isMate(p)), bar = $('#pack'), own = pack ? 'แชทฝูง' : v.phase === 'over' ? 'แชทลับ' : me?.role === 'medium' && night ? 'คุยกับคนตาย' : 'โน้ตลับ';
+    $('[data-tab=sec] .own').textContent = own;
+    const who = pack && sec ? `<i>${WOLF}</i><p>${mates.length ? `ฝูงของคุณ ${mates.map(p => `<b class="${p.alive ? '' : 'gone'}">${esc(p.name)}</b>`).join(' ')}` : 'คุณเป็นหมาป่าตัวเดียว ไม่มีเพื่อนร่วมฝูง'}</p>` : '';
+    if (bar.innerHTML !== who) bar.innerHTML = who;
     const ghost = me && !me.alive && v.phase !== 'over', mask = ghost && !v.opts.open;
     $('[data-tab=sec]').hidden = ghost && !this.lines.some(x => this.isSec(x));
     $('#chat').classList.toggle('sec', sec && !(ghost && v.opts.open));
@@ -361,15 +374,15 @@ export class WolfTable extends Table {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || ol.dataset.tab !== this.tab, last = +ol.dataset.last || 0;
       const TAG = { wolf: 'ฝูง', dead: 'คนตาย', note: 'โน้ต', mod: 'กรรมการ' };
       const hue = id => AV[Math.max(0, v.players.findIndex(p => p.id === id)) % AV.length];
-      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''} ${onlyEmoji(x.text) ? 'big' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${x.p !== v.you && this.real(x.p) ? `<i>${esc(this.real(x.p))}</i>` : ''}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${sec ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : 'ยังไม่มีใครพิมพ์'}</li>`;
+      ol.innerHTML = list.map(x => (x.sys ? `<li class="sys ${x.i > last ? 'in' : ''}">${esc(x.text)}</li>` : `<li class="${x.p === v.you ? 'me' : ''} ${x.ch} ${x.i > last ? 'in' : ''} ${onlyEmoji(x.text) ? 'big' : ''}"><b style="--h:${hue(x.p)}">${esc(x.p === v.you ? 'คุณ' : this.name(x.p))}${x.p !== v.you && this.real(x.p) ? `<i>${esc(this.real(x.p))}</i>` : ''}${TAG[x.ch] ? `<em>${TAG[x.ch]}</em>` : ''}</b><span>${esc(x.text)}</span></li>`)).join('') || `<li class="sys">${!sec ? 'ยังไม่มีใครพิมพ์' : !pack ? 'ที่นี่มีแค่คุณเห็น จดไว้กันลืมได้' : `คุยกับฝูงได้ที่นี่ ทั้งกลางวันและกลางคืน คนอื่นไม่เห็น${v.deck.girl ? ' แต่ตอนกลางคืนเด็กแอบฟังอ่านได้ โดยไม่รู้ว่าใครพิมพ์' : ''}`}</li>`;
       Object.assign(ol.dataset, { key, tab: this.tab, last: list.at(-1)?.i || last });
       if (stick) this.toEnd();
     }
-    const i = $('#say input'), off = (!v.isMod && !me && v.phase !== 'over') || (me?.alive && me.mute && !night && v.phase !== 'over');
+    const i = $('#say input'), off = (!v.isMod && !me && v.phase !== 'over') || (me?.alive && me.mute && !night && !sec && v.phase !== 'over');
     i.disabled = off;
     document.querySelectorAll('#say button').forEach(b => { b.disabled = off; });
     if (off) this.emoji.close();
-    i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกัน เห็นเฉพาะคนตาย' : night ? 'พิมพ์ข้อความลับ' : 'พิมพ์คุยกับทุกคน';
+    i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกัน เห็นเฉพาะคนตาย' : !night && !sec ? 'พิมพ์คุยกับทุกคน' : isHidden() ? 'พิมพ์ข้อความลับ' : pack ? 'คุยกับฝูง คนอื่นไม่เห็น' : me.role === 'medium' && night ? 'คุยกับคนตาย' : 'จดไว้ดูเอง คนอื่นไม่เห็น';
   }
 
   // ---------- ฉากและเสียง ----------
