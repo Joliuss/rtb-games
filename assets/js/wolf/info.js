@@ -1,8 +1,8 @@
 // หน้าตาของแวร์วูฟบนหน้าเลือกเกม ล็อบบี้ (รวมหน้าต่างเลือกตัวละคร) และหน้าวิธีเล่น
-import { $, esc, icon, modal } from '../ui.js';
+import { $, esc, modal } from '../ui.js';
 import { BACK } from '../clash/cards.js';
 import { sfx } from '../sound.js';
-import { ROLES, TEAMS, WOLVES, MIN_PLAYERS, recommend, countRoles, balance, problem } from './roles.js';
+import { ROLES, TEAMS, MIN_PLAYERS, recommend, countRoles, balance, problem } from './roles.js';
 import { roleSVG, roleFace } from './art.js';
 import { WolfTable } from './table.js';
 

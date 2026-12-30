@@ -87,6 +87,7 @@ input::placeholder{color:#746f62;opacity:1}
 .game small i{font-style:normal;color:var(--soft)}
 .soon small span{white-space:nowrap}.soon small span+span::before{content:"· "}
 .game.pokdeng{background:#125038}
+.game.coup{background:#472459}
 .game.soon{background:none;box-shadow:inset 0 0 0 2px var(--line);cursor:default}
 .soon .mini i{animation:peekup 2.8s infinite var(--out);animation-delay:calc(var(--i)*.16s)}
 @keyframes peekup{0%,55%,100%{transform:rotate(calc(var(--i)*17deg))}22%{transform:rotate(calc(var(--i)*24deg)) translateY(-11px)}}

@@ -3,6 +3,7 @@ import { cardSVG, BACK } from './clash/cards.js';
 import clash from './clash/info.js';
 import pokdeng from './pokdeng/info.js';
 import wolf from './wolf/info.js';
+import coup from './coup/info.js';
 import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName } from './room.js';
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
@@ -12,7 +13,7 @@ import { local, session } from './store.js';
 import { sfx, isMuted, toggleMute } from './sound.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
-const GAMES = { clash, pokdeng, wolf };
+const GAMES = { clash, pokdeng, wolf, coup };
 if (onClaude()) for (const id in GAMES) if (!rulesOf(id).codec) delete GAMES[id]; // เว็บ Claude ส่งข้อมูลได้จำกัด เล่นได้เฉพาะเกมที่ย่อข้อมูลแล้ว
 
 let room = null, lobby = null, G = clash, mode = 'classic', table = null;
@@ -28,7 +29,7 @@ const fan = art => `<span class="mini">${art.map((c, i) => `<i style="--i:${i - 
 // ชั้นเกม: เลือกหมวดและจำนวนคนได้
 const CATS = { card: 'ไพ่และดวง', bluff: 'หลอกและจับโกหก', board: 'เกมกระดาน', quiz: 'ปริศนาและความจำ', tap: 'แตะและจังหวะ' };
 const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–6 คน', 3, 6], ['7', '7–12 คน', 7, 12], ['13', '13 คนขึ้นไป', 13, 30]];
-const SOON = ['Coup', 'เกมกระดาน']; // เกมที่กำลังทำ ขึ้นป้ายไว้ท้ายชั้น
+const SOON = ['เกมกระดาน', 'เกมจับคู่'];
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
 const gameCard = g => `<button class="game ${g.id}" data-game="${g.id}">

@@ -348,6 +348,7 @@ export class WolfTable extends Table {
     const ghost = me && !me.alive && v.phase !== 'over', tabs = $('[data-tab=sec]'), label = ghost ? 'คนตาย' : 'โน้ตลับ';
     if (tabs.textContent !== label) tabs.textContent = label;
     $('#chat').classList.toggle('sec', sec && !(ghost && v.opts.open));
+    log.toggleAttribute('data-nopeek', !sec); // แชตสาธารณะกดค้างเพื่อเลื่อนอ่านได้ ความลับไม่โผล่
     const list = this.lines.filter(x => this.isSec(x) === sec || v.isMod && !sec), key = this.tab + list.length + (list.at(-1)?.i || '') + v.phase;
     if (ol.dataset.key !== key) {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || ol.dataset.tab !== this.tab, last = +ol.dataset.last || 0;
