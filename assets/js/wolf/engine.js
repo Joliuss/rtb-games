@@ -275,7 +275,7 @@ export function say(g, pid, text, sec) {
   text = String(text || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, ' ').trim().slice(0, 160);
   const ch = channel(g, pid, sec);
   if (!text) return null;
-  if (!ch) throw new Error(byId(g, pid) ? 'คุณถูกปิดปากวันนี้ พิมพ์ไม่ได้' : 'ผู้ชมพิมพ์ไม่ได้');
+  if (!ch) throw new Error(byId(g, pid) ? 'คุณถูกปิดปากวันนี้ พิมพ์ไม่ได้' : 'คุณเป็นคนดู พิมพ์ได้หลังจบรอบ');
   const m = { i: ++g.lid, p: pid, ch, d: g.day, text };
   if (ch === 'wolf' && DAYTIME.includes(g.phase)) m.sun = 1; // เด็กแอบฟังได้ยินเฉพาะตอนกลางคืน
   g.log.push(m);
@@ -286,16 +286,15 @@ export function say(g, pid, text, sec) {
 /** ข้อความนี้ในสายตาของคนนี้ (null = มองไม่เห็น) */
 export function readMsg(g, pid, m) {
   if (m.ch === 'note') return m.p === pid ? m : null;
-  if (m.ch === 'day' || m.ch === 'mod' || pid === g.mod || g.phase === 'over') return m;
   const p = byId(g, pid);
-  if (!p) return null;
+  if (m.ch === 'day' || m.ch === 'mod' || !p || g.phase === 'over') return m; // ไม่ได้ลงเล่น = กรรมการหรือคนดู เห็นทุกช่อง
   if (m.ch === 'dead') return !p.alive || p.role === 'medium' ? m : null;
   if (isWolf(p) && m.i > (p.since || 0)) return m;
   return p.role === 'girl' && p.alive && !m.sun ? { ...m, p: '?' } : null;
 }
 export const readLog = (g, pid) => g.log.map(m => readMsg(g, pid, m)).filter(Boolean).slice(-120);
 /** กุญแจสิทธิ์การอ่าน เปลี่ยนเมื่อไรต้องส่งแชทให้ใหม่ทั้งชุด */
-export const access = (g, pid) => { const p = byId(g, pid); return g.phase === 'over' ? 'all' : !p ? '' : !p.alive ? 'dead' : isWolf(p) ? 'wolf' : ''; };
+export const access = (g, pid) => { const p = byId(g, pid); return g.phase === 'over' ? 'all' : !p ? 'watch' : !p.alive ? 'dead' : isWolf(p) ? 'wolf' : ''; };
 
 /** บอทฟังคำพูด: เอ่ยชื่อใครพร้อมคำกล่าวหา คนนั้นน่าสงสัยขึ้น */
 function hear(g, pid, text) {
@@ -308,10 +307,10 @@ function hear(g, pid, text) {
 
 // ---------- มุมมองรายคน ----------
 export function viewFor(g, pid) {
-  const me = byId(g, pid), all = pid === g.mod || g.phase === 'over', pack = me && isWolf(me), night = g.phase === 'night', live = alive(g);
+  const me = byId(g, pid), watch = !me && pid !== g.mod && g.phase !== 'over', all = pid === g.mod || watch || g.phase === 'over', pack = me && isWolf(me), night = g.phase === 'night', live = alive(g);
   const knows = p => all || p === me || p.shown || (!p.alive && g.opts.open) || (me && (pack && isWolf(p) || me.role === 'minion' && isWolf(p) || me.role === 'mason' && p.role === 'mason'));
   const v = {
-    mode: g.mode, opts: g.opts, seq: g.seq, phase: g.phase, day: g.day, you: me ? pid : pid === g.mod ? pid : null, mod: g.mod, isMod: pid === g.mod,
+    mode: g.mode, opts: g.opts, seq: g.seq, phase: g.phase, day: g.day, you: me ? pid : pid === g.mod ? pid : null, mod: g.mod, isMod: pid === g.mod, ...(watch && { watch }),
     deck: g.deck, deaths: g.deaths, lynch: g.lynch, shooter: g.phase === 'shoot' ? g.shooters[0] : null, shot: g.phase === 'bang' ? g.shot : null, extra: g.phase === 'over' ? 0 : pack || all ? g.extra : 0,
     winner: g.winner, winners: g.winners, win: g.win,
     ready: g.phase === 'vote' ? live.filter(p => p.vote !== null).length : g.phase === 'night' ? live.filter(p => p.pick).length : live.filter(p => p.ok).length, live: live.length,

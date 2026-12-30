@@ -112,8 +112,9 @@ export class HostRoom {
         if (!bot) { this.net.send(cid, { t: 'bye', why: `ห้องเต็มแล้ว (${this.max} คน)` }); return this.net.close(cid); }
         this.members = this.members.filter(x => x !== bot);
       }
-      who = this.addMember({ key, name: this.uniqueName(name), real: cleanName(m.real), cid });
-      if (this.game) this.toast(`${who.name} เข้าห้องแล้ว`);
+      const nick = this.uniqueName(name);
+      if (this.game) this.toast(this.playing && !this.rules.open ? `${nick} เข้ามาเป็นคนดู เห็นทุกอย่าง` : `${nick} เข้าห้องแล้ว`);
+      who = this.addMember({ key, name: nick, real: cleanName(m.real), cid });
     }
     who.seen = Date.now();
     this.sync();
@@ -136,7 +137,7 @@ export class HostRoom {
     if (!this.playing) {
       // ให้เวลาต่อกลับก่อนเอาออกจากล็อบบี้
       this.later(30000, () => { if (!who.online && !this.playing) this.remove(who); });
-    } else this.toast(`${who.name} หลุด บอทเล่นแทนให้ก่อน`);
+    } else this.toast(this.watching(who.id) ? `${who.name} ที่ดูอยู่ หลุดจากห้อง` : `${who.name} หลุด บอทเล่นแทนให้ก่อน`);
     this.sync();
     if (this.playing) this.rules.changed(this, who.id);
   }
@@ -207,8 +208,12 @@ export class HostRoom {
   isBot(pid) { const m = this.members.find(x => x.id === pid); return !m || m.bot || !m.online; }
   later(ms, fn) { const t = setTimeout(() => { this.sideTimers.delete(t); fn(); }, ms); this.sideTimers.add(t); }
 
+  /** อยู่ในห้องแต่ไม่ได้ลงเล่นรอบนี้ (เข้าช้า หรือรอคิว): ดูได้อย่างเดียว */
+  watching(pid) { return this.playing && pid !== this.game.mod && !this.game.players.some(p => p.id === pid); }
+
   act(who, a) {
     if (!this.game || !a || typeof a !== 'object') return;
+    if (this.watching(who.id)) return this.emit(who, { t: 'err', text: 'คุณเป็นคนดู กดได้หลังจบรอบ' });
     if (a.s !== undefined && a.s !== this.game.seq && !this.rules.anytime.has(a.type)) return;
     try {
       if (this.rules.extra?.(this, who, a)) return;
@@ -318,6 +323,7 @@ export class HostRoom {
   emoteFrom(who, e) {
     const now = Date.now();
     if (!Number.isInteger(e) || now - (who.emoteAt || 0) < 700) return;
+    if (this.watching(who.id) && !this.rules.open) return; // เห็นไพ่ทุกคนอยู่ ส่งสัญญาณบอกใครไม่ได้
     who.emoteAt = now;
     this.broadcast({ t: 'emote', p: who.id, e });
   }

@@ -176,10 +176,12 @@ export const ships = {
   seen: (id, by, me) => (typeof id === 'string' && by !== me && id[0] === 'e' ? 'm' + id.slice(1) : id),
   say: (s, mine) => (mine && !s.ready[s.turn] ? 'กระดานเล็กคือกองเรือของคุณ ไม่ชอบก็สุ่มใหม่ได้' : null),
   sides: true,
-  board(mode, _, land) { // จอแนวนอนวางสองน่านน้ำข้างกัน จอแนวตั้งวางซ้อนกัน
-    const n = mode === 'classic' ? 10 : 8, p = 0.2, k = 0.6, spots = {}, full = n + p * 2, x0 = land ? n + 1 : (full - n * k) / 2, top = land ? (full - n * k) / 2 : n + 0.75;
+  board(mode, _, land, names) { // names = คนดู บอกว่ากระดานไหนของใคร; จอแนวนอนวางสองน่านน้ำข้างกัน จอแนวตั้งวางซ้อนกัน
+    const n = mode === 'classic' ? 10 : 8, p = 0.2, k = 0.6, spots = {}, full = n + p * 2, m = names ? 0.75 : 0, x0 = land ? n + 1 : (full - n * k) / 2, top = m + (land ? (full - n * k) / 2 : n + 0.75 + m / 2);
     const sea = (x, y, z, id) => { let g = `<rect x="${x - 0.2 * z}" y="${y - 0.2 * z}" width="${n * z + 0.4 * z}" height="${n * z + 0.4 * z}" rx="${0.34 * z}" fill="${INK}"/><rect x="${x}" y="${y}" width="${n * z}" height="${n * z}" fill="${id === 'e' ? '#1f6fb5' : '#1b8a8a'}"/>`; for (let i = 1; i < n; i++) g += `<path d="M${x + i * z} ${y}v${n * z}M${x} ${y + i * z}h${n * z}" stroke="#fff" stroke-opacity=".22" stroke-width="${0.04 * z}"/>`; for (let i = 0; i < n * n; i++) spots[id + i] = [x + (i % n + 0.5) * z, y + (Math.floor(i / n) + 0.5) * z, z, z]; return g; };
-    return { w: land ? x0 + n * k + 0.2 : full, h: land ? full : top + n * k + 0.2, svg: sea(p, p, 1, 'e') + sea(x0, top, k, 'm') + `<g font-size=".34" font-weight="600" fill="${PAPER}"><text transform="translate(${x0 - 0.35} ${top + n * k / 2}) rotate(-90)" text-anchor="middle">กองเรือของคุณ</text></g>`, spots, k };
+    const say = (x, y, t, r = 0) => `<text transform="translate(${x} ${y})${r ? ` rotate(${r})` : ''}" text-anchor="middle">${t}</text>`, cx = x0 + n * k / 2;
+    const tags = names ? say(p + n / 2, m - 0.25, `เรือของ ${names[1]}`) + say(cx, top - 0.38, `เรือของ ${names[0]}`) : say(x0 - 0.35, top + n * k / 2, 'กองเรือของคุณ', -90);
+    return { w: land ? x0 + n * k + 0.2 : full, h: land ? full + m : top + n * k + 0.2, svg: sea(p, p + m, 1, 'e') + sea(x0, top, k, 'm') + `<g font-size="${names ? 0.42 : 0.34}" font-weight="600" fill="${PAPER}">${tags}</g>`, spots, k };
   },
   pieces(s, me) {
     const mine = me < 0 ? 0 : me, k = 0.6, { n } = s, out = [];

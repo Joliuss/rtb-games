@@ -25,6 +25,7 @@ export class PokTable extends Table {
   centerHTML = `<div id="shoe">${BACK}</div><div id="dealer"><div class="dl-who"></div><div class="dl-cards"></div><div class="dl-tag"></div></div><div id="round"></div>`;
   dockHTML = `<div id="me"></div><div id="pd"><div id="pd-main"></div><div id="pd-acts"></div></div>`;
   ringMin = 330;
+  follows = true;
   stage = 3;
   draft = null;
   mine = [];
@@ -35,7 +36,7 @@ export class PokTable extends Table {
     $('#dock').onclick = null;
     $('#pd').addEventListener('click', e => this.click(e));
     $('#me').addEventListener('click', e => { if (e.target.closest('[data-a=emote]')) this.askEmote(); });
-    peekable($('#pd-main'), { hold: 1.05 });
+    peekable($('#pd-main'), { hold: 1.05, on: on => this.lift(on) });
   }
   reset() {
     super.reset();
@@ -96,6 +97,7 @@ export class PokTable extends Table {
   }
   /** ไพ่ที่ควรเห็นตอนนี้ ตามจังหวะเปิดไพ่ */
   openCards(p) {
+    if (this.v.watch && (this.seeAll || !p.open)) return this.seeAll ? p.cards : null;
     if (this.v.phase === 'show' && this.stage < (p.id === this.v.dealer ? 1 : 2) && !(p.id === this.v.you && !isHidden())) return this.wasOpen(p) ? p.cards : null;
     return p.cards;
   }
@@ -111,6 +113,7 @@ export class PokTable extends Table {
       const cards = this.openCards(p), l = cards?.length ? label(cards) : null, done = p.done && (v.phase === 'bet' || v.phase === 'draw');
       el.classList.toggle('ready', done && !l);
       el.classList.toggle('away', this.isAway(p.id));
+      el.classList.toggle('eyed', this.eyed?.id === p.id);
       el.classList.toggle('win', this.settled && p.delta > 0);
       el.classList.toggle('lose', this.settled && p.delta < 0);
       el.classList.toggle('pok', l?.kind === 'pok');
@@ -177,7 +180,15 @@ export class PokTable extends Table {
 
   renderMe() {
     const { v, me } = this, box = $('#me');
-    if (!me) { box.innerHTML = '<div class="me-tag">คุณกำลังชมอยู่ ตาหน้าได้ลงเล่น</div><i class="tm"><i></i></i>'; return; }
+    if (!me) {
+      const e = this.eyed, key = 'watch' + [e?.id, this.pinned];
+      if (box.dataset.key === key) return;
+      const bar = box.querySelector('.tm');
+      box.dataset.key = key;
+      box.innerHTML = this.watchBar(e && `ไพ่ของ <b>${esc(e.name)}</b> · แตะชื่อเพื่อดูคนอื่น`, 'ตาหน้าได้เล่น');
+      box.append(bar || Object.assign(document.createElement('i'), { className: 'tm', innerHTML: '<i></i>' }));
+      return;
+    }
     const chips = this.chipsOf(me), key = [me.name, chips, me.bet, this.dealing, this.acting].join();
     if (box.dataset.key === key && box.firstChild) return;
     const bar = box.querySelector('.tm');
@@ -189,7 +200,7 @@ export class PokTable extends Table {
 
   renderHand(first) {
     const { v, me } = this, box = $('#pd-main');
-    if (!me) { box.innerHTML = ''; return; }
+    if (!me) return this.renderEyed(box);
     if (v.phase === 'bet') {
       if (this.mine.length || box.dataset.view !== 'bet' + this.dealing + me.done) {
         this.mine = [];
@@ -228,6 +239,17 @@ export class PokTable extends Table {
     t.classList.toggle('late', v.phase === 'deal' && !first);
     box.classList.toggle('open', !!open);
   }
+
+  /** คนดู: ไพ่ใบใหญ่ของคนที่ดูอยู่ */
+  renderEyed(box) {
+    const { v } = this, e = this.eyed, cards = e?.cards || [], key = 'eyed' + [e?.id, e?.open, cards, v.phase === 'bet' && e?.bet];
+    if (box.dataset.view === key) return;
+    box.dataset.view = key;
+    box.classList.toggle('open', !!e?.open);
+    box.innerHTML = cards.length ? `<div class="mine ${e.open ? 'open' : ''}">${cards.map(c => `<div class="pk my" role="img" aria-label="${cardName(c)}">${cardSVG(c)}${cover()}</div>`).join('')}</div><p class="my-tag secret">${tag(label(cards))}</p><p class="peek-tip">กดค้างที่ไพ่เพื่อแง้มดูทุกคน</p>`
+      : e ? `<div class="wait"><p>${e.bet ? `<b>${esc(e.name)}</b> ลง ${num(e.bet)} ชิป` : `รอ <b>${esc(e.name)}</b> ลงเดิมพัน`}<br><small>${v.round >= v.opts.rounds ? 'รอบหน้าได้เล่น' : 'ตาหน้าคุณได้ลงเล่นด้วย'}</small></p></div>` : '';
+  }
+  onHide() { if (this.v.watch) this.render(); }
 
   renderActs() {
     const { v, me } = this, box = $('#pd-acts');
@@ -276,7 +298,7 @@ export class PokTable extends Table {
     if (events.some(e => e.t === 'draw')) sfx('draw');
     if (moved && v.phase === 'bet') { sfx('turn'); if (this.dealing) callout('คุณเป็นเจ้ามือ', 'gold', 'ตานี้รอเปิดไพ่ทีหลังสุด'); }
     if (moved && v.phase === 'draw') {
-      const poks = v.players.filter(p => p.cards && p.id !== v.dealer);
+      const poks = v.players.filter(p => (p.open ?? p.cards) && p.id !== v.dealer);
       if (poks.length) { sfx('shout'); const l = label(poks[0].cards); callout(poks.length > 1 ? 'ป๊อก!' : l.text + '!', 'gold', poks.slice(0, 3).map(p => this.name(p.id)).join(', ') + (poks.length > 3 ? ` และอีก ${poks.length - 3} คน` : '')); }
       if (this.acting) sfx('turn');
     }

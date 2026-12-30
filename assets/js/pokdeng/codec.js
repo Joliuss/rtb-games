@@ -9,7 +9,7 @@ export function packPublic(g, left) {
   const v = viewFor(g, null);
   return {
     p: v.players.map(p => p.id).join(), m: v.mode, o: v.opts, r: v.round, f: PHASES.indexOf(v.phase), d: v.dealer, w: v.winner, s: v.seq, l: Math.round(left),
-    c: v.players.map(p => [p.chips, p.bet, p.n * 2 + (p.done ? 1 : 0), p.delta, p.cards ? p.cards.join('') : 0]),
+    c: v.players.map(p => [p.chips, p.bet, p.n * 2 + (p.done ? 1 : 0), p.delta, p.open ? p.cards.join('') : 0]), // ส่งถึงทุกคน จึงมีแค่ใบที่หงายแล้วจริง
   };
 }
 /** มือของผู้เล่นคนเดียว (ต้องเข้ารหัสก่อนส่ง) */

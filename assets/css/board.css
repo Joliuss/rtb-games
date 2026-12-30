@@ -5,7 +5,7 @@
 [data-tone=brick],.t-brick{--felt:#3b1a15;--felt-2:#5a2920;--felt-3:#290f0b;--line:#8d4c3c;--soft:#e8c9be}
 [data-tone=plum],.t-plum{--felt:#2f1738;--felt-2:#482556;--felt-3:#1f0d26;--line:#7a4a8c;--soft:#dcc8e3}
 [data-tone=sand],.t-sand{--felt:#3a2a12;--felt-2:#56401d;--felt-3:#281c0a;--line:#8a6c38;--soft:#e6d7b8}
-body[data-cat=board] [data-do=hide]{display:none}
+body[data-cat=board] .icon-btn[data-do=hide]{display:none}
 body[data-cat=board] .logo i{font-family:Mitr,sans-serif;font-weight:600;padding-block:.2rem .28rem}
 
 /* ชั้นเกม: เกมกระดานเรียงถี่กว่า ภาพกระดานจริงอยู่ด้านบน */

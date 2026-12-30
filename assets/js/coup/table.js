@@ -19,6 +19,7 @@ export class CoupTable extends Table {
   centerHTML = '<div id="court" aria-live="polite"></div><i class="tm" id="ctm"><i></i></i><button id="clog" aria-label="ดูประวัติทั้งหมด"></button>';
   dockHTML = `<i class="tm" id="mtm"><i></i></i><div id="me"></div><div id="coup"><div id="cp-cards" role="group" aria-label="ไพ่ของคุณ"></div><div id="cp-say"></div><div id="cp-acts"></div></div>`;
   ringMin = 330;
+  follows = true;
   aim = null;
   sel = new Set();
   todo = [];
@@ -28,10 +29,10 @@ export class CoupTable extends Table {
   bind() {
     $('#dock').onclick = null;
     $('#seats').onclick = e => { const s = e.target.closest('.seat.can'); if (s) this.hit(s.dataset.p); };
-    $('#me').onclick = e => { if (e.target.closest('[data-a=emote]')) this.askEmote(); };
+    $('#me').onclick = e => { if (e.target.closest('[data-a=emote]')) this.askEmote(); if (e.target.closest('[data-a=unpin]')) this.pin(this.pinned); };
     $('#coup').addEventListener('click', e => this.click(e));
     $('#clog').onclick = () => this.v && modal(`<h2>ประวัติ</h2><ol class="clog-all">${[...this.v.log].reverse().map(t => `<li>${esc(t)}</li>`).join('') || '<li>ยังไม่มีอะไรเกิดขึ้น</li>'}</ol><div class="row"><button class="btn paper" data-v="1">ปิด</button></div>`);
-    peekable($('#cp-cards'), { hold: 1.05, on: on => $('#coup').classList.toggle('peeking', on) });
+    peekable($('#cp-cards'), { hold: 1.05, on: on => { $('#coup').classList.toggle('peeking', on); this.lift(on); } });
   }
   reset() {
     super.reset();
@@ -80,10 +81,6 @@ export class CoupTable extends Table {
   }
 
   // ---------- ที่นั่ง ----------
-  buildSeats() {
-    super.buildSeats();
-    for (const [id, el] of this.seats) el.dataset.p = id;
-  }
   seatHTML(p, hue) {
     return `<div class="av" style="--h:${hue}"><span>${esc([...p.name.replace(/^[เแโใไ]+/, '')][0] || '?')}</span><b class="n"></b></div><div class="cc"></div><div class="nm">${esc(p.name)}</div><div class="st"></div>`;
   }
@@ -93,10 +90,10 @@ export class CoupTable extends Table {
       const el = this.seats.get(p.id);
       if (!el) continue;
       const hit = v.act?.to === p.id && v.phase !== 'over';
-      el.className = ['seat', v.turn === p.id && v.phase !== 'over' && 'on', p.out && 'out', this.isAway(p.id) && 'away', p.wait && react && 'think', hit && 'aimed', this.aim && !p.out && 'can', v.winner === p.id && 'won'].filter(Boolean).join(' ');
+      el.className = ['seat', v.turn === p.id && v.phase !== 'over' && 'on', p.out && 'out', this.isAway(p.id) && 'away', p.wait && react && 'think', hit && 'aimed', this.aim && !p.out && 'can', v.winner === p.id && 'won', this.eyed?.id === p.id && 'eyed'].filter(Boolean).join(' ');
       el.querySelector('.n').textContent = p.coins;
       el.querySelector('.n').hidden = p.out;
-      const cards = p.cards.map(c => (c.r ? `<i class="${c.up ? 'up' : ''}">${roleMini(c.r)}</i>` : '<i class="back"></i>')).join(''), box = el.querySelector('.cc');
+      const cards = p.cards.map(c => (c.r && (c.up || !v.watch || this.seeAll) ? `<i class="${c.up ? 'up' : ''}">${roleMini(c.r)}</i>` : '<i class="back"></i>')).join(''), box = el.querySelector('.cc');
       if (box.dataset.key !== cards) { box.dataset.key = cards; box.innerHTML = cards; }
       const st = p.out ? `ที่ ${p.place}` : v.phase === 'over' ? '' : react && p.wait ? 'กำลังคิด' : react && p.ok ? 'ผ่าน' : v.lose?.p === p.id ? 'เลือกไพ่' : hit ? 'เป้าหมาย' : '';
       const s = el.querySelector('.st');
@@ -157,12 +154,12 @@ export class CoupTable extends Table {
     const { v, me } = this;
     this.put('me', me
       ? `<div class="me-tag ${v.ask ? 'on' : ''}"><b>${esc(me.name)}</b></div><div class="purse">${coinSVG}<b>${me.coins}</b><span>เหรียญ</span></div><div class="acts">${showSwitch()}<button class="icon-btn" data-a="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button></div>`
-      : '<div class="me-tag">คุณกำลังชมอยู่ รอบหน้าได้ลงเล่น</div>');
+      : this.watchBar(this.eyed && `ไพ่ของ <b>${esc(this.eyed.name)}</b> · แตะชื่อเพื่อดูคนอื่น`));
   }
   renderCards() {
     const { v } = this, box = $('#cp-cards'), k = v.ask?.k, swap = k === 'swap';
-    const list = !v.me ? [] : swap ? [...v.me.cards.filter(c => !c.up), ...v.me.draw.map(r => ({ r, new: true }))] : v.me.cards;
-    const key = JSON.stringify([list, swap]);
+    const e = this.eyed, list = e ? [...e.cards, ...(e.draw || []).map(r => ({ r, new: true }))] : !v.me ? [] : swap ? [...v.me.cards.filter(c => !c.up), ...v.me.draw.map(r => ({ r, new: true }))] : v.me.cards;
+    const key = JSON.stringify([list, swap, e?.id]);
     if (this.card !== key) {
       this.card = key;
       box.innerHTML = list.map((c, i) => `<button class="hc ${c.up ? 'dead' : ''} ${c.new ? 'new' : ''}" data-i="${i}" aria-label="ไพ่ใบที่ ${i + 1}${c.up ? ` ${ROLES[c.r].name} เสียแล้ว` : ''}"><span class="pk">${roleSVG(c.r)}${c.up ? '' : cover()}</span>${c.up ? '<em>เสียแล้ว</em>' : ''}</button>`).join('') + (list.length ? '<p class="peek-tip">กดค้างที่ไพ่เพื่อแง้มดู</p>' : '');
@@ -178,6 +175,7 @@ export class CoupTable extends Table {
   /** ข้อความเหนือปุ่ม: [เปิดเผยได้, ความลับที่เห็นเฉพาะตอนแง้ม] */
   words() {
     const { v } = this, me = v.me;
+    if (this.eyed) return [this.eyed.draw ? 'กำลังเลือกไพ่ที่จะเก็บ' : this.eyed.out ? 'ออกจากเกมแล้ว' : this.members?.length > 6 ? 'คนที่รอนานสุดได้ลงเล่นรอบหน้า' : 'รอบหน้าคุณได้เล่นด้วย'];
     if (!me) return [''];
     const k = v.ask?.k, up = r => v.players.flatMap(p => p.cards).filter(c => c.up && c.r === r).length, mine = r => me.cards.filter(c => !c.up && c.r === r).length;
     if (v.phase === 'over') return [v.winner === v.you ? 'คุณรอดเป็นคนสุดท้าย' : ''];
@@ -213,7 +211,7 @@ export class CoupTable extends Table {
       return `<button class="deed ${A.role ? 'role' : id}" data-do-act="${id}" ${no ? 'disabled' : ''} style="--h:${A.role ? HUE[A.role] : id === 'coup' ? '#a62a1d' : '#2f5d50'}">${A.role ? `<i class="face">${roleFace(A.role)}</i>` : ''}<b>${A.name}</b><small>${TAG[id]}</small></button>`;
     }).join('');
   }
-  onHide() { this.renderActs(); }
+  onHide() { this.renderSeats(); this.renderActs(); }
 
   // ---------- คำสั่ง ----------
   click(e) {

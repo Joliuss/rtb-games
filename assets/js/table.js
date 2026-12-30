@@ -1,5 +1,6 @@
 // โต๊ะเกมที่ทุกเกมใช้ร่วมกัน: ที่นั่งรอบวง แถบเวลา ข้อความด่วน
-import { $, esc, modal } from './ui.js';
+import { $, esc, icon, modal } from './ui.js';
+import { isHidden, showSwitch } from './peek.js';
 import { floatText, center } from './fx.js';
 
 export const EMOTES = ['ฮ่าๆๆ', 'โหดจัด!', 'ใจเย็นนน', 'สู้ๆ', 'แกล้งกันนี่', 'GG', '😂', '😱', '😭', '😡', '👏', '❤️'];
@@ -28,13 +29,19 @@ export class Table {
     $('#center').className = '';
     $('#center').innerHTML = this.centerHTML;
     $('#dock').innerHTML = this.dockHTML;
+    const box = $('#seats');
+    box.onclick = null;
     this.bind();
+    const own = box.onclick;
+    box.onclick = e => { if (this.v?.watch) this.pin(e.target.closest('.seat')?.dataset.p); else own?.call(box, e); };
+    box.onkeydown = e => { if (this.v?.watch && (e.key === 'Enter' || e.key === ' ') && e.target.matches('.seat')) { e.preventDefault(); this.pin(e.target.dataset.p); } };
   }
   bind() {}
   layoutHand() {}
 
   reset() {
-    this.v = null;
+    this.v = this.pinned = null;
+    this.lifted = false;
     this.seats.clear();
     for (const id of ['seats', 'callouts']) $('#' + id).innerHTML = '';
     clearTimeout(this.resultT);
@@ -62,6 +69,25 @@ export class Table {
     return { left: c.x - w / 2, top: c.y - w * 0.75, width: w, height: w * 1.5 };
   }
 
+  // ---------- โหมดคนดู (คนที่เข้าห้องมาตอนเล่นไปแล้ว) ----------
+  follows = false; // เกมนี้ให้คนดูแตะชื่อเพื่อดูมือทีละคน
+  /** เปิดไพ่ลับของทุกคนตอนนี้ได้ไหม: คนดูเห็นหมด แต่ยังคว่ำไว้ตามโหมดกันมองจอ */
+  get seeAll() { return !!this.v?.watch && (!isHidden() || !!this.lifted); }
+  /** คนที่คนดูกำลังดูมืออยู่: คนที่แตะเลือก ไม่งั้นตามคนที่ถึงตา */
+  get eyed() { const { v } = this; return v.watch ? this.player(this.pinned) || this.player(v.turn) || v.players.find(p => p.id !== v.dealer) : null; }
+  pin(id) {
+    if (!this.follows || !id) return;
+    this.pinned = this.pinned === id ? null : id;
+    this.onPin();
+  }
+  onPin() { this.render(); }
+  lift(on) { if (this.v?.watch && this.lifted !== on) { this.lifted = on; this.onPin(); } }
+  /** แถบล่างของคนดู */
+  watchBar(what, next = 'รอบหน้าได้เล่น') {
+    return `<div class="me-tag watch"><b>${icon('eye')}โหมดคนดู</b><span>${what || next}</span></div>`
+      + (this.v.watch ? `<div class="acts">${this.pinned && this.v.turn ? '<button class="btn paper sm" data-a="unpin">ตามตาเล่น</button>' : ''}${showSwitch()}</div>` : '');
+  }
+
   // ---------- ที่นั่ง ----------
   /** คนอื่นเรียงตามลำดับการเล่น เริ่มจากคนถัดจากเรา */
   seatList() {
@@ -77,6 +103,8 @@ export class Table {
       const el = document.createElement('div');
       el.className = 'seat';
       el.innerHTML = this.seatHTML(p, AV[players.indexOf(p) % AV.length]);
+      el.dataset.p = p.id;
+      if (this.v.watch && this.follows) { el.setAttribute('role', 'button'); el.tabIndex = 0; }
       box.append(el);
       this.seats.set(p.id, el);
     }

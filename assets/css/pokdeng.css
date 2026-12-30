@@ -68,6 +68,7 @@
 @keyframes late{from{opacity:0}}
 #pd-acts{display:flex;gap:.8rem;justify-content:center;align-items:center;min-height:58px;width:min(100%,460px)}
 #pd-acts .btn{flex:1}
+#dock:has(.watch) #pd-acts{display:none}
 #pd-acts .btn.sm{flex:0 0 auto;min-height:52px}
 #pd-acts p{color:var(--soft);text-align:center}
 #pd-acts .res{flex:1;font-weight:600;font-size:1.35rem;color:var(--paper);white-space:nowrap}

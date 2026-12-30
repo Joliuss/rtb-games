@@ -119,7 +119,9 @@ test('บอทเล่นจนจบได้ทุกโหมด ชิป�
       assert.equal(s.players.reduce((a, p) => a + p.chips, 0), n * 1000);
       for (const id of ['p0', null]) {
         const pub = JSON.parse(JSON.stringify(packPublic(s, 1234.5)));
-        assert.deepEqual(unpackView(pub, packHand(s, id), id, x => 'P' + x.slice(1)), viewFor(s, id));
+        const v = viewFor(s, id);
+        if (!id) { delete v.watch; for (const p of v.players) { if (!p.open) p.cards = null; delete p.open; } } // ข้อมูลเพิ่มสำหรับคนดูไม่อยู่ใน codec
+        assert.deepEqual(unpackView(pub, packHand(s, id), id, x => 'P' + x.slice(1)), v);
         assert.ok(JSON.stringify(pub).length < 1500);
       }
     }

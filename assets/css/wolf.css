@@ -165,7 +165,7 @@ body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#3
 #log li.dead{background:color-mix(in srgb,var(--cs) 20%,var(--cb));box-shadow:inset 3px 0 0 var(--cs)}
 #log li.dead.me{box-shadow:inset -3px 0 0 var(--cs)}
 #log li.dead em{background:var(--cs);color:var(--cb);border-radius:6px;padding:0 .4rem;font-size:.92em}
-[data-hide] #table:not(.peeking) .mask #log li.dead span{filter:blur(7px);user-select:none;-webkit-user-select:none}
+[data-hide] #table:not(.peeking) .mask #log li:is(.dead,.wolf) span{filter:blur(7px);user-select:none;-webkit-user-select:none}
 .tabs [hidden]{display:none}
 #log li.in{animation:enter .25s var(--out)}
 .veil{display:none;position:absolute;inset:0;place-content:center;color:var(--cs);user-select:none;-webkit-user-select:none}
@@ -239,7 +239,7 @@ body[data-game=wolf][data-time=dusk]{--felt:#6a2f4c;--felt-2:#5a2441;--felt-3:#3
   [data-game=wolf] .table-bar{grid-column:1/3}
   #chat{grid-area:2/2/4/3}
   #wf{grid-template-columns:auto minmax(0,1fr) auto;padding:.6rem 1.1rem calc(.6rem + env(safe-area-inset-bottom))}
-  #wf #wf-text{align-self:center;grid-row:1}#wf-acts{grid-area:1/3/2/4}
+  #wf #wf-text,#wf:has(#wf-acts:empty) #wf-text{align-self:center;grid-row:1}#wf-acts{grid-area:1/3/2/4}
   #wf-cast{grid-area:2/2/3/4;margin:0;padding:.2rem 2px}
 }
 @media (min-width:900px) and (min-height:561px){#wf-cast{flex-wrap:wrap;overflow:visible;-webkit-mask:none;mask:none}#wf-cast::after{display:none}#wf-card,#wf-card .eye{width:84px}#wf-card .eye{height:112px}#wf-text{font-size:1.1rem}#wf-text p+p{font-size:1.05rem}}

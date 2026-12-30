@@ -246,10 +246,11 @@ export function apply(g, pid, a) {
 export function viewFor(g, pid) {
   const me = byId(g, pid), over = g.phase === 'over', now = waiting(g);
   return {
-    mode: g.mode, phase: g.phase, seq: g.seq, no: g.no, opts: g.opts, you: me ? pid : null, turn: current(g).id, deck: g.deck.length, winner: g.winner,
+    mode: g.mode, phase: g.phase, seq: g.seq, no: g.no, opts: g.opts, you: me ? pid : null, ...(!me && { watch: !over }), turn: current(g).id, deck: g.deck.length, winner: g.winner,
     players: g.players.map(p => ({
       id: p.id, name: p.name, coins: p.coins, out: p.out, place: p.place, ok: g.ok.includes(p.id), wait: now.includes(p),
-      cards: p.cards.map(c => (c.up || over ? { r: c.r, up: !!c.up } : {})),
+      cards: p.cards.map(c => (c.up || over || !me ? { r: c.r, up: !!c.up } : {})), // คนดูเห็นไพ่ทุกคน
+      ...(!me && g.phase === 'swap' && current(g) === p && { draw: g.draw }),
     })),
     act: g.act && { a: g.act.a, by: g.act.by, to: g.act.to, role: g.act.role },
     block: g.block, lose: g.lose && { p: g.lose.p, why: g.lose.why },

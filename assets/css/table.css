@@ -72,6 +72,14 @@ body[data-colour=b] #table{--glow:var(--blue)}
 .me-tag span{color:var(--soft);font-size:.95rem}
 .me-tag.on b{color:var(--gold)}
 .me-tag .hot{color:#ff8b7a;font-weight:600}
+/* โหมดคนดู */
+.me-tag.watch>b{display:flex;align-items:center;gap:.4rem;color:var(--gold)}
+.me-tag.watch>b svg{width:20px;height:20px;flex:none}
+.me-tag.watch span{text-wrap:balance}
+.me-tag.watch span b{display:inline;color:var(--paper)}
+.seat[role=button]{cursor:pointer}
+.seat.eyed .nm{background:var(--paper);color:var(--ink);border-radius:7px;padding-inline:.35rem}
+.seat[role=button]:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:12px}
 .acts{display:flex;gap:.5rem;align-items:center;justify-content:flex-end}
 .acts .btn{animation:pop .25s var(--pop)}
 .btn.shout{--b:var(--gold);--s:#a86e00;font-family:Bowlby,Impact,sans-serif;font-weight:400}
@@ -115,3 +123,4 @@ body[data-colour=b] #table{--glow:var(--blue)}
   #felt:not(.ring)[data-crowd=s] .seat{--a:52px}
 }
 @media(max-width:400px){.acts .btn.sm{padding-inline:.75rem}}
+#hand:empty+.peek-tip{display:none!important}

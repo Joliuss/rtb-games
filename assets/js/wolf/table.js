@@ -183,17 +183,19 @@ export class WolfTable extends Table {
     if (v.phase === 'vote') return v.players.filter(p => p.alive && p.id !== v.you).map(p => p.id);
     return [];
   }
+  /** กรรมการและคนดูเห็นทุกบทบาทและทุกช่องแชท */
+  get sees() { return !!(this.v?.isMod || this.v?.watch); }
   secretTags(p) {
     const { v } = this, me = v.me, out = [];
     if (p.role && p.alive && !this.publicRole(p) && p.id !== v.you) out.push(ROLES[p.role].name);
     if (me) for (const x of me.info) if (x.to[0] === p.id && x.k === 'see') out.push(x.r ? 'ส่องแล้ว: หมาป่า' : 'ส่องแล้ว: ไม่ใช่'); else if (x.to[0] === p.id && x.k === 'sniff' && x.r) out.push('หมอดู');
-    if (p.love) out.push(v.isMod ? 'มีคู่รัก' : 'คู่รักของคุณ');
+    if (p.love) out.push(this.sees ? 'มีคู่รัก' : 'คู่รักของคุณ');
     if (p.charm) out.push('ถูกสะกด');
     const aim = v.players.filter(x => x.pick?.to?.includes(p.id) && ['bite', 'stab', 'guard', 'see', 'hush', 'charm'].includes(x.pick.k)).length;
-    if (aim) out.push(v.isMod ? `ถูกเลือก ${aim}` : `ฝูงเล็ง ${aim}`);
+    if (aim) out.push(this.sees ? `ถูกเลือก ${aim}` : `ฝูงเล็ง ${aim}`);
     return out.join(' · ');
   }
-  publicRole(p) { const { v } = this; return v.phase === 'over' || (!p.alive && v.opts.open) || (p.alive && p.role === 'prince' && !v.isMod && p.id !== v.you); }
+  publicRole(p) { const { v } = this; return v.phase === 'over' || (!p.alive && v.opts.open) || (p.alive && p.role === 'prince' && !this.sees && p.id !== v.you); }
   renderSeats() {
     const { v } = this, pool = new Set(this.pool()), votes = {};
     for (const p of v.players) if (p.vote) votes[p.vote] = (votes[p.vote] || 0) + 1;
@@ -242,7 +244,7 @@ export class WolfTable extends Table {
     const say = { reveal: `รอทุกคนดูไพ่ <b>${v.ready}/${v.live}</b>`, night: `เลือกแล้ว <b>${v.ready}/${v.live}</b> คน`, witch: 'ใกล้รุ่งสางแล้ว', dawn: 'ฟ้าสางแล้ว', day: `พร้อมโหวต <b>${v.ready}/${v.live}</b> คน`, vote: `โหวตแล้ว <b>${v.ready}/${v.live}</b> คน`, verdict: 'ผลโหวต', shoot: `นายพราน <b>${esc(this.name(v.shooter))}</b> กำลังเล็ง`, bang: 'เสียงปืนดังขึ้น', over: 'จบเกม' }[v.phase];
     const s = $('#status'), h = (dead && v.phase !== 'over' ? 'คุณตายแล้ว · ' : '') + say;
     if (s.innerHTML !== h) s.innerHTML = h;
-    const [b, sub] = $('#phase').children, title = { reveal: 'ดูไพ่ของคุณ', night: `คืนที่ ${v.day}`, witch: `คืนที่ ${v.day}`, dawn: `เช้าวันที่ ${v.day}`, day: `วันที่ ${v.day} คุยกัน`, vote: 'โหวตหาหมาป่า', verdict: 'ผลโหวต', shoot: 'นัดสุดท้าย', bang: 'นัดสุดท้าย', over: 'จบเกม' }[v.phase];
+    const [b, sub] = $('#phase').children, title = { reveal: v.me ? 'ดูไพ่ของคุณ' : 'ทุกคนกำลังดูไพ่', night: `คืนที่ ${v.day}`, witch: `คืนที่ ${v.day}`, dawn: `เช้าวันที่ ${v.day}`, day: `วันที่ ${v.day} คุยกัน`, vote: 'โหวตหาหมาป่า', verdict: 'ผลโหวต', shoot: 'นัดสุดท้าย', bang: 'นัดสุดท้าย', over: 'จบเกม' }[v.phase];
     if (b.textContent !== title) b.textContent = title;
     this.clockEl = sub;
   }
@@ -260,8 +262,8 @@ export class WolfTable extends Table {
   /** ข้อความหน้าที่: บรรทัดแรกทุกคนเห็นเหมือนกัน บรรทัดสองเป็นความลับ เห็นตอนแง้มไพ่ */
   duty() {
     const { v } = this, me = v.me;
-    if (v.isMod) return ['คุณเป็นกรรมการ', v.night ? this.modNight() : isHidden() ? 'กดค้างที่รูปตาเพื่อดูบทบาททุกคน' : 'คุณเห็นบทบาทของทุกคน', !v.night];
-    if (!me) return ['คุณกำลังชม', 'รอบหน้าได้ร่วมเล่น', true];
+    if (this.sees) return [v.isMod ? 'คุณเป็นกรรมการ' : 'โหมดคนดู รอบหน้าได้เล่น', v.night ? this.modNight() : isHidden() ? 'กดค้างที่รูปตาเพื่อดูบทบาททุกคน' : 'คุณเห็นบทบาทของทุกคน', !v.night];
+    if (!me) return ['โหมดคนดู', 'รอบหน้าได้เล่น', true];
     if (v.phase === 'over') return [v.winners.includes(v.you) ? 'คุณชนะ' : 'คุณแพ้', ''];
     if (v.phase === 'shoot') return v.shooter === v.you ? ['คุณเป็นนายพราน ยิงใครไปด้วย', ''] : ['รอนายพรานยิง', ''];
     if (!me.alive) return ['คุณตายแล้ว', 'คุยกับคนตายด้วยกันได้ในแชท', true];
@@ -411,12 +413,12 @@ export class WolfTable extends Table {
     $('[data-tab=sec] .own').textContent = own;
     const who = pack && sec ? `<i>${WOLF}</i><p>${mates.length ? `ฝูงของคุณ ${mates.map(p => `<b class="${p.alive ? '' : 'gone'}">${esc(p.name)}</b>`).join(' ')}` : 'คุณเป็นหมาป่าตัวเดียว ไม่มีเพื่อนร่วมฝูง'}</p>` : '';
     if (bar.innerHTML !== who) bar.innerHTML = who;
-    const ghost = me && !me.alive && v.phase !== 'over', mask = ghost && !v.opts.open;
-    $('[data-tab=sec]').hidden = ghost && !this.lines.some(x => this.isSec(x));
+    const ghost = me && !me.alive && v.phase !== 'over', mask = ghost && !v.opts.open || this.sees;
+    $('[data-tab=sec]').hidden = this.sees || ghost && !this.lines.some(x => this.isSec(x)); // กรรมการและคนดูเห็นรวมกันในวงสนทนา
     $('#chat').classList.toggle('sec', sec && !(ghost && v.opts.open));
-    $('#chat').classList.toggle('mask', !!mask); // คนตายที่ยังต้องปิดความลับ: บังเฉพาะข้อความของคนตาย
+    $('#chat').classList.toggle('mask', !!mask); // ยังต้องปิดความลับ: บังเฉพาะข้อความของคนตายและฝูง
     log.toggleAttribute('data-nopeek', !sec && !mask); // แชตสาธารณะกดค้างเพื่อเลื่อนอ่านได้ ความลับไม่โผล่
-    const list = this.lines.filter(x => this.isSec(x) === sec || v.isMod && !sec), key = this.tab + list.length + (list.at(-1)?.i || '') + v.phase;
+    const list = this.lines.filter(x => this.isSec(x) === sec || this.sees), key = this.tab + list.length + (list.at(-1)?.i || '') + v.phase;
     if (ol.dataset.key !== key) {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || ol.dataset.tab !== this.tab, last = +ol.dataset.last || 0;
       const TAG = { wolf: 'ฝูง', dead: 'คนตาย', note: 'โน้ต', mod: 'กรรมการ' };
@@ -429,7 +431,7 @@ export class WolfTable extends Table {
     i.disabled = off;
     document.querySelectorAll('#say button').forEach(b => { b.disabled = off; });
     if (off) this.emoji.close();
-    i.placeholder = !me && !v.isMod ? 'ผู้ชมพิมพ์ไม่ได้' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกัน เห็นเฉพาะคนตาย' : !night && !sec ? 'พิมพ์คุยกับทุกคน' : isHidden() ? 'พิมพ์ข้อความลับ' : pack ? 'คุยกับฝูง คนอื่นไม่เห็น' : me.role === 'medium' && night ? 'คุยกับคนตาย' : 'จดไว้ดูเอง คนอื่นไม่เห็น';
+    i.placeholder = !me && !v.isMod && v.phase !== 'over' ? 'คนดูพิมพ์ได้หลังจบรอบ' : off ? 'วันนี้คุณพิมพ์ไม่ได้' : v.isMod ? 'พูดกับทุกคนในฐานะกรรมการ' : v.phase === 'over' ? 'พิมพ์คุยกัน' : !me.alive ? 'คุยกัน เห็นเฉพาะคนตาย' : !night && !sec ? 'พิมพ์คุยกับทุกคน' : isHidden() ? 'พิมพ์ข้อความลับ' : pack ? 'คุยกับฝูง คนอื่นไม่เห็น' : me.role === 'medium' && night ? 'คุยกับคนตาย' : 'จดไว้ดูเอง คนอื่นไม่เห็น';
   }
 
   // ---------- ฉากและเสียง ----------

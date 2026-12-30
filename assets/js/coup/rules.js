@@ -1,5 +1,6 @@
 // วิธีที่ห้องเดินเกม Coup: ผลัดกันเล่น แต่ทุกคนแทรกจับโกหกหรือกันได้
 import { newGame, apply, waiting, botAct, autoAct, viewFor, DEFAULT_OPTS, MAX } from './engine.js';
+import { seatUp } from '../board/core.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TALK = ['challenge', 'block', 'cblock'];
@@ -13,7 +14,9 @@ function botSoon(room, g, pid) {
 }
 
 export default {
-  id: 'coup', modes: ['original'], defaults: DEFAULT_OPTS, max: MAX, apply, viewFor, newGame,
+  id: 'coup', modes: ['original'], defaults: DEFAULT_OPTS, max: 30, apply, viewFor,
+  newGame: (members, mode, opts) => { const on = new Set(seatUp(members, MAX)); return newGame(members.filter(m => on.has(m)), mode, opts); }, // เกิน 6 คน ผลัดกันลง คนที่เหลือดูสด
+  over(room, g) { for (const m of room.members) m.king = m.id === g.winner; },
   min: () => 2,
   anytime: new Set(),
   quiet: true, // ปล่อยผ่านไม่เปลี่ยนช่วง รวบส่งเป็นชุดได้

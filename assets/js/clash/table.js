@@ -16,6 +16,7 @@ export class ClashTable extends Table {
   dockHTML = `<div id="me"></div><div id="hand" role="group" aria-label="การ์ดในมือ"></div><p class="peek-tip">กดค้างที่การ์ดเพื่อแง้มดู</p>`;
   cards = new Map();
   picked = null;
+  follows = true;
 
   bind() {
     $('#deck').onclick = () => this.draw();
@@ -67,6 +68,7 @@ export class ClashTable extends Table {
     if (v.phase === 'over' && !$('#modal').classList.contains('result')) this.resultT = setTimeout(() => this.onOver?.(), first ? 100 : 1700);
   }
 
+  onPin() { this.renderSeats(); this.renderHand(); this.renderMe(); }
   get mine() { return this.v.turn === this.v.you && this.v.phase !== 'over'; }
 
   snapshot() {
@@ -88,6 +90,7 @@ export class ClashTable extends Table {
       el.classList.toggle('one', p.n === 1 && !p.out);
       el.classList.toggle('danger', v.mode === 'nomercy' && p.n >= 19);
       el.classList.toggle('away', this.isAway(p.id));
+      el.classList.toggle('eyed', this.eyed?.id === p.id);
       el.querySelector('.n').textContent = p.out ? '×' : p.n;
       el.title = `${p.name} · ${p.out ? 'ตกรอบ' : p.n + ' ใบ'}`;
     }
@@ -128,7 +131,7 @@ export class ClashTable extends Table {
   statusText() {
     const { v } = this;
     if (v.phase === 'over') return 'จบรอบแล้ว';
-    if (!v.you) return `กำลังชม · ตาของ <b>${esc(this.name(v.turn))}</b> · รอบหน้าได้เล่น`;
+    if (!v.you) return `ตาของ <b>${esc(this.name(v.turn))}</b>`;
     if (this.player(v.you).out) return `คุณตกรอบแล้ว · ตาของ <b>${esc(this.name(v.turn))}</b>`;
     if (!this.mine) return `ตาของ <b>${esc(this.name(v.turn))}</b>`;
     if (v.phase === 'roulette') return '<b>ตาคุณ</b> เลือกสีของรูเล็ต';
@@ -139,8 +142,9 @@ export class ClashTable extends Table {
 
   // ---------- มือของเรา ----------
   renderHand(known, deckRect, first) {
-    const { v } = this, box = $('#hand');
-    const hand = [...v.hand].sort((a, b) => ORDER[a.c] - ORDER[b.c] || (a.k < b.k ? -1 : a.k > b.k ? 1 : a.id - b.id));
+    const { v, eyed } = this, box = $('#hand'), turned = !!eyed && this.handOf !== eyed.id; // คนดูเพิ่งเปลี่ยนไปดูมือคนอื่น
+    this.handOf = eyed?.id;
+    const hand = [...(eyed?.hand || v.hand)].sort((a, b) => ORDER[a.c] - ORDER[b.c] || (a.k < b.k ? -1 : a.k > b.k ? 1 : a.id - b.id));
     const ids = new Set(hand.map(c => c.id)), can = new Set(v.playable);
     for (const [id, el] of this.cards) if (!ids.has(id)) { el.remove(); this.cards.delete(id); }
     const fresh = [];
@@ -164,7 +168,7 @@ export class ClashTable extends Table {
     });
     this.layoutHand();
     // การ์ดใหม่บินจากกองจั่ว
-    if (fresh.length && !document.hidden) {
+    if (fresh.length && !document.hidden && !turned) {
       fresh.forEach((el, i) => {
         const inner = el.firstChild, to = el.getBoundingClientRect(), from = $('#deck').getBoundingClientRect();
         const dx = center(from).x - center(to).x, dy = center(from).y - center(to).y;
@@ -203,7 +207,11 @@ export class ClashTable extends Table {
   renderMe() {
     const { v } = this, me = v.you && this.player(v.you);
     const box = $('#me');
-    if (!me) { box.innerHTML = '<div class="me-tag">คุณกำลังชมอยู่ รอบหน้าได้ลงเล่น</div>'; return; }
+    if (!me) {
+      const e = this.eyed, key = 'watch' + [e?.id, e?.n, e?.out, this.pinned];
+      if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = this.watchBar(e && `${e.out ? `<b>${esc(e.name)}</b> ตกรอบแล้ว` : `มือของ <b>${esc(e.name)}</b> ${e.n} ใบ`} · แตะชื่อเพื่อดูคนอื่น`); }
+      return;
+    }
     const act = this.mine && v.phase === 'play', b = [];
     if (act) b.push(`<button class="btn sm ${v.pending ? 'red' : 'paper'}" data-a="draw">${v.pending ? `รับ +${v.pending.n}` : 'จั่วการ์ด'}</button>`);
     if (this.mine && v.phase === 'drawn' && v.mode === 'classic') b.push('<button class="btn sm paper" data-a="pass">ผ่าน</button>');
@@ -240,6 +248,7 @@ export class ClashTable extends Table {
   }
   draw() { if (this.mine && this.v.phase === 'play') this.send({ type: 'draw' }); }
   async command(a) {
+    if (a === 'unpin') return this.pin(this.pinned);
     if (a === 'draw') return this.draw();
     if (a === 'roulette') return this.askRoulette();
     if (a === 'emote') return this.askEmote();

@@ -3,6 +3,7 @@ import { $, esc, icon, modal, closeModal } from '../ui.js';
 import { burst, callout, center, confetti, calm, shake, floatText } from '../fx.js';
 import { sfx } from '../sound.js';
 import { Table, initial } from '../table.js';
+import { showSwitch } from '../peek.js';
 import { keyOf, copy } from './core.js';
 import { TEAM, DARK, INK, PAPER, die, range } from './geo.js';
 
@@ -78,7 +79,7 @@ export const boardTable = L => class extends Table {
   /** วาดพื้นกระดาน; land = แบบจอแนวนอน (เฉพาะเกมที่มีสองกระดาน) */
   draw(land) {
     this.land = land;
-    this.B = L.board(this.v.mode, this.v.players.length, land);
+    this.B = L.board(this.v.mode, this.v.players.length, land, this.v.me < 0 && this.v.players.map(p => esc(p.name)));
     const box = s => (s ? `<svg viewBox="0 0 ${this.B.w} ${this.B.h}" aria-hidden="true">${s}</svg>` : '');
     $('#bd-g').innerHTML = box(this.B.svg);
     $('#bd-o').innerHTML = box(this.B.over);
@@ -164,6 +165,7 @@ export const boardTable = L => class extends Table {
   }
   /** ทำให้กระดานตรงกับสถานะ: ตัวเดิมเลื่อน ตัวใหม่เด้งเข้า ตัวที่หายจางออก */
   paint(v, how = {}) {
+    if (v.watch && !this.seeAll) v = { ...v, s: L.hide(copy(v.s), -1) }; // คนดูที่คว่ำไว้กันมองจอ
     const box = $('#bd-p'), list = L.pieces(v.s, v.me, v.mode), keep = new Set(), side = this.turned ? 1 : 0, line = v.s.end?.line;
     box.querySelectorAll('.ghost').forEach(x => x.remove());
     list.forEach((p, i) => {
@@ -198,6 +200,7 @@ export const boardTable = L => class extends Table {
     for (const [k, el] of this.els) if (!keep.has(k)) { this.els.delete(k); this.gone(el); }
     this.under(v);
   }
+  onHide() { if (this.v.watch && !this.busy) this.paint(this.v); }
   gone(el) { el.classList.add('gone'); setTimeout(() => el.remove(), 320); }
 
   /** เล่นเหตุการณ์ตามลำดับ แล้วจบที่สภาพจริง */
@@ -400,7 +403,7 @@ export const boardTable = L => class extends Table {
     const hand = me >= 0 && L.hand ? L.hand(v.s, me) : [], can = new Set(this.moves.map(m => m.f));
     const held = hand.some(h => h.f === this.sel);
     const say = v.phase === 'over' ? ['จบเกม', '']
-      : me < 0 ? ['คุณกำลังชม', 'คนรอนานสุดได้ลงรอบหน้า ผู้ชนะอยู่ต่อ']
+      : me < 0 ? ['โหมดคนดู', 'คนรอนานสุดได้ลงรอบหน้า ผู้ชนะอยู่ต่อ']
         : mine ? ['ตาของคุณ', L.say?.(v.s, true) || (this.sure ? 'แตะซ้ำที่เดิมหรือกดปุ่มเพื่อยืนยัน' : held ? 'แตะช่องที่จะวาง' : typeof this.sel === 'number' ? 'แตะช่องที่สว่าง' : L.tap)]
           : ['รอสักครู่', `${esc(this.name(v.turn))} กำลังคิด`];
     $('#bd-say').className = 'me-tag' + (mine ? ' on' : '');
@@ -411,6 +414,6 @@ export const boardTable = L => class extends Table {
     $('#bd-acts').innerHTML = (this.sure ? `<button class="btn gold sm" data-b="sure">${this.sureText}</button>` : '')
       + acts.map((a, i) => `<button class="btn ${i ? 'paper' : 'gold'} ${acts.length > 1 ? 'sm' : ''} act-${a}" data-b="act:${a}">${L.acts[a]}</button>`).join('')
       + (!this.sure && me >= 0 && pair && v.phase === 'play' && !acts.length ? `<button class="icon-btn" data-b="quit" aria-label="ยอมแพ้">${icon('flag')}</button>` : '')
-      + (this.sure ? '' : `<button class="icon-btn" data-b="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button>`);
+      + (v.watch ? showSwitch() : this.sure ? '' : `<button class="icon-btn" data-b="emote" aria-label="ส่งข้อความด่วน">${icon('smile')}</button>`);
   }
 };

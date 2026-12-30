@@ -102,9 +102,9 @@ test('ข้อมูลลับไม่รั่วในมุมมอง�
   const roles = id => viewFor(g, id).players.filter(p => p.role).map(p => p.id).join();
   assert.equal(roles('p9'), 'p9'); assert.equal(roles('p1'), 'p1,p2'); assert.equal(roles('p4'), 'p1,p2,p4'); assert.equal(roles('p5'), 'p5,p6');
   const v = JSON.stringify(viewFor(g, 'p9')); for (const w of ['"bite"', '"see"', '"prey"', 'heat']) assert.ok(!v.includes(w), w);
-  assert.ok(viewFor(g, 'p1').players[1].pick); assert.ok(!viewFor(g, 'p3').players[0].pick); assert.equal(viewFor(g, 'zz').players.filter(p => p.role).length, 0);
+  assert.ok(viewFor(g, 'p1').players[1].pick); assert.ok(!viewFor(g, 'p3').players[0].pick); assert.ok(!('watch' in viewFor(g, 'p3')));
   const m = say(g, 'p1', 'กัด p9'); assert.equal(m.ch, 'wolf');
-  assert.ok(readMsg(g, 'p2', m)); assert.equal(readMsg(g, 'p7', m).p, '?'); for (const id of ['p3', 'p4', 'p8', 'p9', 'zz']) assert.equal(readMsg(g, id, m), null, id);
+  assert.ok(readMsg(g, 'p2', m)); assert.equal(readMsg(g, 'p7', m).p, '?'); for (const id of ['p3', 'p4', 'p8', 'p9']) assert.equal(readMsg(g, id, m), null, id);
   const note = say(g, 'p9', 'จด'); assert.equal(note.ch, 'note'); assert.equal(readMsg(g, 'p1', note), null);
   byId(g, 'p9').alive = false; const d = say(g, 'p9', 'ฮือ'); assert.equal(d.ch, 'dead'); assert.ok(readMsg(g, 'p8', d)); assert.equal(readMsg(g, 'p1', d), null);
 });
@@ -122,7 +122,7 @@ test('แชทฝูงใช้ได้ทั้งกลางวันก�
   g.phase = 'day'; // ข้ามคืนไปตรงๆ ให้ทุกคนยังอยู่ครบ (ถ้าไม่เลือกเหยื่อ เกมจะสุ่มให้)
   assert.equal(say(g, 'p1', 'สวัสดีครับ').ch, 'day');
   const m = say(g, 'p1', 'โหวต p3 กัน', true); assert.equal(m.ch, 'wolf');
-  assert.ok(readMsg(g, 'p2', m)); for (const id of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'zz']) { assert.equal(readMsg(g, id, m), null, id); assert.ok(!JSON.stringify(readLog(g, id)).includes('โหวต p3'), id); }
+  assert.ok(readMsg(g, 'p2', m)); for (const id of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8']) { assert.equal(readMsg(g, id, m), null, id); assert.ok(!JSON.stringify(readLog(g, id)).includes('โหวต p3'), id); }
   assert.equal(say(g, 'p7', 'แอบส่ง', true).ch, 'note'); // คนที่ไม่ใช่หมาป่าส่งช่องลับ ได้แค่โน้ตของตัวเอง
   byId(g, 'p1').mute = true; assert.throws(() => say(g, 'p1', 'x')); assert.equal(say(g, 'p1', 'คุยกับฝูงได้', true).ch, 'wolf');
   byId(g, 'p2').alive = false; assert.equal(say(g, 'p2', 'ตายแล้ว', true).ch, 'dead');

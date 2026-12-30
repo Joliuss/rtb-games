@@ -326,9 +326,10 @@ export function viewFor(s, pid) {
     top: s.discard.slice(-4), deck: s.deck.length, pending: s.pending, phase: s.phase,
     vuln: s.vuln, winner: s.winner, seq: s.seq,
     you: me ? pid : null,
+    ...(!me && { watch: s.phase !== 'over' }), // คนดูเห็นมือของทุกคน
     hand: me ? me.hand : [],
     drawnId: mine ? s.drawnId : null,
     playable: mine ? me.hand.filter(c => canPlay(s, c)).map(c => c.id) : [],
-    players: s.players.map(p => ({ id: p.id, name: p.name, n: p.hand.length, out: p.out, shouted: p.shouted })),
+    players: s.players.map(p => ({ id: p.id, name: p.name, n: p.hand.length, out: p.out, shouted: p.shouted, ...(!me && { hand: p.hand }) })),
   };
 }

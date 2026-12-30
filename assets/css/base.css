@@ -285,6 +285,9 @@ dialog[open] .sheet{animation:sheet .3s var(--pop)}
 .sheet .g-steps h2::before,.sheet .g-rank em{color:#a6321f}
 .sheet .g-peek svg{color:#a6321f}
 .sheet .g-rank li{border-color:#e2cf9f}
+.late-note{display:flex;gap:.8rem;align-items:center;background:#ffe2a6;border-radius:12px;padding:.7rem 1rem;margin-bottom:1rem;line-height:1.5}
+.late-note svg{width:28px;height:28px;flex:none;color:#a6321f}
+.late-note b{display:block}
 .row.stick{position:sticky;bottom:-1.4rem;margin:1.3rem -1.4rem -1.4rem;padding:.9rem 1.4rem 1.3rem;background:var(--paper);border-top:1px solid #e2cf9f;z-index:2}
 
 /* ไพ่ลับ: คว่ำอยู่ แง้มมุมด้วย --k (ดู peek.js) */

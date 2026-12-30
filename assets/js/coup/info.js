@@ -7,7 +7,8 @@ import { CoupTable } from './table.js';
 
 export default {
   id: 'coup', name: 'RTB Coup', logo: 'COUP', Table: CoupTable, soloBots: 3,
-  cat: 'bluff', min: 2, max: 6, best: '4–6',
+  cat: 'bluff', min: 2, max: 6, room: 30, best: '4–6',
+  lobby: l => (l.members.length > 6 ? '<p class="bd-note">เล่นทีละ 6 คน ที่เหลือดูสดในห้อง จบแล้วผู้ชนะได้อยู่ต่อ คนที่รอนานสุดได้ลงก่อน</p>' : ''),
   text: 'อ้างว่าถือไพ่อะไรก็ได้ จะโกหกก็ได้ แต่ถ้าโดนจับต้องเสียไพ่',
   art: [c('contessa'), c('duke'), c('assassin')],
   modes: { original: { name: 'ต้นตำรับ', text: 'กติกาดั้งเดิม ไพ่ 15 ใบ ตัวละคร 5 แบบ', points: ['2–6 คน', 'จบไวราว 15 นาที'], art: [c('captain'), c('duke'), c('ambassador')] } },

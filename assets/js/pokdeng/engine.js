@@ -181,10 +181,10 @@ export function viewFor(s, pid) {
   const me = s.players.find(p => p.id === pid);
   return {
     mode: s.mode, opts: s.opts, round: s.round, phase: s.phase, dealer: s.dealer, winner: s.winner, seq: s.seq,
-    you: me ? pid : null, hand: me ? me.hand : [], last: me ? me.last : 0,
+    you: me ? pid : null, ...(!me && { watch: s.phase !== 'over' }), hand: me ? me.hand : [], last: me ? me.last : 0,
     players: s.players.map(p => ({
       id: p.id, name: p.name, house: p.id === HOUSE, chips: p.chips, bet: p.bet, done: p.done, n: p.hand.length, delta: p.delta,
-      cards: isOpen(s, p) ? p.hand : null,
+      cards: isOpen(s, p) || !me ? p.hand : null, ...(!me && { open: isOpen(s, p) }), // คนดูเห็นไพ่ทุกขา แต่ยังรู้ว่าใครหงายแล้วจริง
     })),
   };
 }

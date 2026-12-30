@@ -107,7 +107,8 @@ async function askReady(again) {
   const me = lobby?.members.find(m => m.id === lobby.you);
   if (!me || me.ready) return;
   reading = waved = true;
-  const v = await modal(`<div class="guide">${guide(G, lobby.mode)}</div><div class="row stick"><button class="btn gold big" data-v="1">พร้อมเล่น</button></div>`, { cls: 'wide', lock: true });
+  const late = lobby.playing && !G.board; // เข้ามาตอนเล่นกันอยู่: ได้ดูก่อน รอบหน้าลงเล่น
+  const v = await modal(`<div class="guide">${late ? `<p class="late-note">${icon('eye')}<span><b>เกมเริ่มไปแล้ว คุณเข้าไปเป็นคนดูก่อน</b> เห็นได้ทุกอย่าง แต่กดอะไรในเกมไม่ได้ ${lobby.members.length > G.max ? 'แล้วผลัดกันลงเล่นรอบถัดไป' : 'รอบหน้าได้เล่นเลย'}</span></p>` : ''}${guide(G, lobby.mode)}</div><div class="row stick"><button class="btn gold big" data-v="1">${late ? 'เข้าไปดูเกม' : 'พร้อมเล่น'}</button></div>`, { cls: 'wide', lock: true });
   reading = false;
   if (v) room?.ready();
 }
@@ -233,7 +234,7 @@ function onMsg(m) {
       table.update(m.v, m.ev, m.left, lobby?.members);
       try { logGame(m.v); } catch (e) { console.error(e); } // จดประวัติพลาดต้องไม่ทำให้เกมหยุด
       table.tagReal();
-      holdMic(G.hush?.(m.v));
+      holdMic(G.hush?.(m.v) || (m.v.watch ? 'คนดูพูดไม่ได้จนจบรอบ' : ''));
       break;
     case 'chat': useTable(); table.chat?.(m); break;
     case 'emote': table?.showEmote(m.p, m.e); break;

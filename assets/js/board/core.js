@@ -112,7 +112,8 @@ export function boardRules(L) {
       return { mode, opts, seq: 1, phase: 'play', hold: 500, players: list.map(({ id, name }) => ({ id, name })), s: L.init(list.length, mode), last: null, lastBy: -1, winner: null, winners: null };
     },
     waitsFor: (g, pid) => g.phase === 'play' && g.players[g.s.turn].id === pid,
-    viewFor: (g, pid) => ({ mode: g.mode, phase: g.phase, seq: g.seq, opts: { timer: g.opts.timer }, you: pid, me: seat(g, pid), turn: g.players[g.s.turn].id, players: g.players, s: L.hide && g.phase === 'play' ? L.hide(copy(g.s), seat(g, pid)) : g.s, last: g.last, lastBy: g.lastBy, winner: g.winner, winners: g.winners }),
+    open: !L.hide, // ไม่มีความลับบนกระดาน คนดูคุยได้ตามปกติ
+    viewFor: (g, pid) => ({ ...(L.hide && seat(g, pid) < 0 && { watch: g.phase === 'play' }), mode: g.mode, phase: g.phase, seq: g.seq, opts: { timer: g.opts.timer }, you: pid, me: seat(g, pid), turn: g.players[g.s.turn].id, players: g.players, s: L.hide && g.phase === 'play' && seat(g, pid) >= 0 ? L.hide(copy(g.s), seat(g, pid)) : g.s, last: g.last, lastBy: g.lastBy, winner: g.winner, winners: g.winners }),
     schedule(room) {
       clearTimeout(room.timer);
       const g = room.game;
