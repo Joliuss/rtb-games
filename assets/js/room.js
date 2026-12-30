@@ -185,8 +185,9 @@ export class HostRoom {
     } else for (const m of this.members) this.emit(m, { ...lobby, you: m.id });
     this.save();
   }
-  pushGame(events, only) {
-    const { viewFor } = this.rules;
+  /** brief = ข่าวสั้นระหว่างรอบ ไม่แนบส่วนที่ทุกเครื่องมีแล้ว */
+  pushGame(events, only, brief) {
+    const { slim } = this.rules, viewFor = brief && slim ? (g, id) => slim(this.rules.viewFor(g, id)) : this.rules.viewFor;
     if (!only) { clearTimeout(this.soon); this.soon = null; }
     const left = Math.max(0, this.deadline - Date.now());
     if (this.net?.shared) {
@@ -197,11 +198,12 @@ export class HostRoom {
     for (const m of only ? [only] : this.members) this.emit(m, { t: 'game', v: viewFor(this.game, m.id), ev: events, left });
   }
 
-  /** คนที่กดเห็นผลทันที ที่เหลือได้รับรวมกันเป็นชุด (30 คนกดพร้อมกันจะได้ไม่ต้องส่ง 900 ข้อความ) */
+  /** คนที่กดเห็นผลทันที ที่เหลือได้รับรวมกันเป็นชุด (30 คนกดพร้อมกันจะได้ไม่ต้องส่ง 900 ข้อความ)
+   *  คนเยอะยิ่งเว้นนานขึ้น เจ้าของห้องที่ใช้มือถือจะได้ไม่หน่วง */
   pushSoon(pid) {
     const who = this.members.find(m => m.id === pid && !m.bot);
-    if (who && !(this.net?.shared && pid !== this.meId)) this.pushGame([], who);
-    this.soon ??= setTimeout(() => { this.soon = null; if (this.game) this.pushGame([]); }, 200);
+    if (who && !(this.net?.shared && pid !== this.meId)) this.pushGame([], who, true);
+    this.soon ??= setTimeout(() => { this.soon = null; if (this.game) { this.pushGame([], null, true); this.save(); } }, 180 + this.members.length * 12);
   }
 
   // ---- วงจรเกม ----
@@ -227,7 +229,7 @@ export class HostRoom {
     }
   }
 
-  commit(pid, a) { this.run(g => this.rules.apply(g, pid, a), pid); }
+  commit(pid, a) { this.run(g => this.rules.apply(g, pid, a), this.rules.party && a.type === 'tick' ? null : pid); }
   /** เดินเกมหนึ่งขั้น แล้วตั้งเวลาขั้นต่อไปและส่งสถานะให้ทุกคน */
   run(step, actor) {
     const g = this.game, seq = g.seq, note = this.rules.note?.(g);
@@ -242,7 +244,8 @@ export class HostRoom {
       return;
     }
     if (g.seq !== seq) this.rules.schedule(this);
-    if (this.rules.quiet && g.seq === seq) this.pushSoon(actor); else this.pushGame(ev);
+    if (this.rules.quiet && g.seq === seq) { this.pushSoon(actor); this.rules.after(this, g, note); return; } // บันทึกพร้อมชุดที่ส่ง
+    this.pushGame(ev);
     this.rules.after(this, g, note);
     this.save();
   }

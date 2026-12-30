@@ -57,6 +57,14 @@ export class Table {
   }
   name(id) { return id === this.v.you ? 'คุณ' : this.v.players.find(p => p.id === id)?.name ?? ''; }
   player(id) { return this.v.players.find(p => p.id === id); }
+  /** คีย์บอร์ดมือถือบางรุ่นทับหน้าเว็บ จึงย่อโต๊ะให้พอดีส่วนที่เห็น */
+  fitKeys(typing) {
+    const vv = visualViewport, t = $('#table'), cut = !!typing && !!vv && vv.height < innerHeight - 80;
+    t.style.height = cut ? vv.height + 'px' : '';
+    t.style.top = cut ? vv.offsetTop + 'px' : '';
+    t.style.bottom = cut ? 'auto' : '';
+    return cut;
+  }
   myRect() { return $('#dock').getBoundingClientRect(); }
   seatRect(id) {
     if (id === this.v.you) return this.myRect();

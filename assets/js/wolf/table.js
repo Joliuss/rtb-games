@@ -52,14 +52,7 @@ export class WolfTable extends Table {
     this.watch ||= (visualViewport?.addEventListener('resize', () => this.fit()), true);
     this.tick ||= setInterval(() => this.paintClock(), 500);
   }
-  /** คีย์บอร์ดมือถือบางรุ่นทับหน้าเว็บ จึงย่อโต๊ะให้พอดีส่วนที่เห็น */
-  fit() {
-    const vv = visualViewport, t = $('#table'), cut = document.body.dataset.typing && vv && vv.height < innerHeight - 80;
-    t.style.height = cut ? vv.height + 'px' : '';
-    t.style.top = cut ? vv.offsetTop + 'px' : '';
-    t.style.bottom = cut ? 'auto' : '';
-    if (cut) this.toEnd();
-  }
+  fit() { if (this.fitKeys(document.body.dataset.typing)) this.toEnd(); }
   reset() {
     super.reset();
     this.emoji?.close();

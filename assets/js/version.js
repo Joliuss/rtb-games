@@ -1,2 +1,2 @@
 // สร้างโดย tools/version.mjs ห้ามแก้เอง
-export const VERSION = '5c965471d0';
+export const VERSION = 'a270f8bd7c';

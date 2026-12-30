@@ -52,7 +52,11 @@ const S = {
   gun() { swish(0, 0.3, 0.5, 900); tone(110, 0, 0.3, { type: 'square', vol: 0.14, to: 40 }); },
   tap() { tone(520, 0, 0.05, { vol: 0.06 }); },
 };
+const quiet = () => muted || !ac || ac.state !== 'running' || document.hidden;
+const SCALE = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047, 1175];
+/** เสียงโน้ตไล่ระดับ ใช้บอกความคืบหน้าในเกม */
+export function note(i) { if (!quiet()) tone(SCALE[Math.abs(Math.round(i)) % SCALE.length], 0, 0.22, { vol: 0.11 }); }
 export function sfx(name) {
-  if (muted || !ac || ac.state !== 'running' || document.hidden) return;
+  if (quiet()) return;
   try { S[name](); } catch { /* เสียงล้มเหลวไม่ควรหยุดเกม */ }
 }

@@ -22,7 +22,7 @@ export function boardInfo(L) {
   const start = (mode, s) => ({ ...L.init(s?.k || many, mode), end: null, ...s });
   const pic = (key, s, mode = small) => cache[key] ||= [thumb(L, start(mode, s), mode)];
   return {
-    id: L.id, name: L.name, logo: L.name, cat: 'board', tone: L.tone, Table: boardTable(L), board: true,
+    id: L.id, name: L.name, logo: L.name, cat: 'board', tone: L.tone, Table: boardTable(L),
     min: L.min, max: L.max, best: L.best, room: 30, soloBots: L.soloBots || 1, text: L.text, lead: L.text,
     get art() { return pic('demo', L.demo); },
     modes: Object.fromEntries(Object.entries(L.modes).map(([k, m]) => [k, { ...m, get art() { return k === small ? pic('demo', L.demo) : pic(k, null, k); } }])),

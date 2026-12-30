@@ -6,6 +6,8 @@ import wolf from './wolf/info.js';
 import coup from './coup/info.js';
 import { BOARDS } from './board/index.js';
 import { boardInfo } from './board/info.js';
+import { PARTY } from './party/index.js';
+import { partyInfo } from './party/info.js';
 import { HostRoom, GuestRoom, savedHost, cleanCode, cleanName, MAX_MICS } from './room.js';
 import { rulesOf } from './games.js';
 import { netError } from './net.js';
@@ -19,7 +21,7 @@ import { poster, savePoster } from './poster.js';
 import { voice, onVoice, syncVoice, setMic, holdMic, micOff, toggleDeaf, toggleQuiet, leaveVoice } from './voice.js';
 
 // เพิ่มเกมใหม่: ใส่หน้าตาเกมที่นี่ และกติกาใน games.js
-const GAMES = { clash, pokdeng, wolf, coup, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])) };
+const GAMES = { clash, pokdeng, wolf, coup, ...Object.fromEntries(BOARDS.map(L => [L.id, boardInfo(L)])), ...Object.fromEntries(PARTY.map(P => [P.id, partyInfo(P)])) };
 if (onClaude()) for (const id in GAMES) if (!rulesOf(id).codec) delete GAMES[id]; // เว็บ Claude ส่งข้อมูลได้จำกัด เล่นได้เฉพาะเกมที่ย่อข้อมูลแล้ว
 
 let room = null, lobby = null, G = clash, mode = 'classic', table = null;
@@ -38,13 +40,13 @@ const fan = art => `<span class="mini">${art.map((c, i) => `<i style="--i:${i - 
 
 // ชั้นเกม: เลือกหมวดและจำนวนคนได้
 const CATS = { card: 'ไพ่และดวง', bluff: 'หลอกและจับโกหก', board: 'เกมกระดาน', quiz: 'ปริศนาและความจำ', tap: 'แตะและจังหวะ' };
-const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–6 คน', 3, 6], ['7', '7–12 คน', 7, 12], ['13', '13 คนขึ้นไป', 13, 30]];
-const SOON = ['เกมปริศนา', 'เกมแตะไว'];
+const HEADS = [['', 'กี่คนก็ได้', 1, 99], ['1', 'คนเดียว', 1, 1], ['2', '2 คน', 2, 2], ['3', '3–5 คน', 3, 5], ['6', '6–10 คน', 10, 6], ['11', '11 คนขึ้นไป', 11, 30]]; // [คีย์, ป้าย, เกมต้องรับได้อย่างน้อย, เกมต้องเริ่มได้ที่ไม่เกิน]
+const SOON = ['เกมไพ่และเต๋า', 'เกมกระดานอีกชุด'];
 const pick = { cat: '', heads: '' };
 const people = g => (g.min === g.max ? `${g.min} คน` : `${g.min}–${g.max} คน`);
 /** here = จำนวนคนในห้อง เมื่อเปิดชั้นเกมจากล็อบบี้ */
 const gameNote = (g, here) => (!here ? g.best && `สนุกสุด ${g.best} คน` : g.id === G.id ? 'เปิดอยู่ตอนนี้' : here < g.min ? `ขาดอีก ${g.min - here} คน` : here > g.max ? `ผลัดกันเล่นทีละ ${g.max} คน` : 'ครบคนแล้ว');
-const gameCard = (g, here) => `<button class="game ${g.id} ${g.board ? `board t-${g.tone}` : ''}" data-game="${g.id}" ${here && g.id === G.id ? 'disabled' : ''}>
+const gameCard = (g, here) => `<button class="game ${g.id} ${g.tone ? `board t-${g.tone}` : ''}" data-game="${g.id}" ${here && g.id === G.id ? 'disabled' : ''}>
   ${fan(g.art)}<span class="game-t"><b>${g.name}</b><span>${g.text}</span><small>${icon('people')}${people(g)}${gameNote(g, here) ? `<i>${gameNote(g, here)}</i>` : ''}</small></span></button>`;
 let shelfHere = 0; // เปิดชั้นเกมอยู่ในล็อบบี้ที่มีกี่คน (0 = หน้าแรก)
 function paintShelf(here = 0) {
@@ -57,7 +59,7 @@ function paintShelf(here = 0) {
   $(at + 'heads').innerHTML = HEADS.map(h => chip('heads', h[0], h[1], pick.heads === h[0])).join('');
   const list = cats.filter(c => !pick.cat || pick.cat === c).map(c => [c, all.filter(g => g.cat === c && fits(g))]).filter(x => x[1].length);
   const soon = SOON.length && !here ? `<div class="games"><div class="game soon">${fan([BACK, BACK, BACK])}<span class="game-t"><b>เกมใหม่กำลังมา</b><span>กำลังเพิ่มอยู่น้า รอติดตามเลย</span><small>เร็วๆ นี้ <i>${SOON.map(s => `<span>${s}</span>`).join(' ')}</i></small></span></div></div>` : '';
-  $(at + 'games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games ${c === 'board' ? c : ''}">${gs.map(g => gameCard(g, here)).join('')}</div></section>`).join('') + (list.length ? soon : '')
+  $(at + 'games').innerHTML = list.map(([c, gs], i) => `<section class="cat"><h3>${CATS[c]}</h3><div class="games ${gs[0].tone ? 'board' : ''}">${gs.map(g => gameCard(g, here)).join('')}</div></section>`).join('') + (list.length ? soon : '')
     || '<p class="none">ยังไม่มีเกมในหมวดนี้สำหรับจำนวนคนที่เลือก ลองเปลี่ยนจำนวนคนดู</p>';
 }
 paintShelf();
@@ -69,7 +71,7 @@ function setGame(id) {
   mode = G.modes[saved] ? saved : Object.keys(G.modes)[0];
   document.body.dataset.game = G.id;
   document.body.dataset.cat = G.cat;
-  document.body.dataset.tone = G.tone || '';
+  if (G.tone) document.body.dataset.tone = G.tone; else delete document.body.dataset.tone;
   document.body.dataset.mode = mode;
   document.querySelectorAll('.game-logo').forEach(el => { el.innerHTML = `RTB<i>${G.logo}</i>`; });
   $('#menu-modes').innerHTML = modeCards(mode);
@@ -92,7 +94,7 @@ function goHome() {
 const guide = (g, m) => `<div class="g-head">${fan(g.art)}<div><h1>วิธีเล่น ${g.name}</h1><p>${g.lead}</p></div></div>
   <ol class="g-steps">${g.steps.map(s => `<li><div class="g-pic">${s.pic.map((c, i) => `<i style="--i:${i - (s.pic.length - 1) / 2}">${c}</i>`).join('')}</div><div><h2>${s.h}</h2><p>${s.p}</p></div></li>`).join('')}</ol>
   <div class="g-more">${g.more(m)}</div>
-  ${g.board ? '' : `<p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ ถ้าไม่มีใครมองจอ เปิดโชว์ตลอดไว้ได้เลย ไม่ต้องกดค้าง</span>${showSwitch()}</p>`}`;
+  ${g.tone ? '' : `<p class="g-peek">${icon('hide')}<span>ไพ่ในมือคว่ำไว้เสมอ กันคนข้างๆ มองจอ <b>กดค้างหรือลากที่ไพ่เพื่อแง้มดู</b> ปล่อยแล้วคว่ำกลับ ถ้าไม่มีใครมองจอ เปิดโชว์ตลอดไว้ได้เลย ไม่ต้องกดค้าง</span>${showSwitch()}</p>`}`;
 /** เลือกเกมจากหน้าแรก: อ่านวิธีเล่นก่อน แล้วค่อยกดพร้อม */
 function openGame(id) {
   setGame(id);
@@ -112,7 +114,7 @@ async function askReady(again) {
   const me = lobby?.members.find(m => m.id === lobby.you);
   if (!me || me.ready) return;
   reading = waved = true;
-  const late = lobby.playing && !G.board; // เข้ามาตอนเล่นกันอยู่: ได้ดูก่อน รอบหน้าลงเล่น
+  const late = lobby.playing && !G.tone; // เข้ามาตอนเล่นกันอยู่: ได้ดูก่อน รอบหน้าลงเล่น
   const v = await modal(`<div class="guide">${late ? `<p class="late-note">${icon('eye')}<span><b>เกมเริ่มไปแล้ว คุณเข้าไปเป็นคนดูก่อน</b> เห็นได้ทุกอย่าง แต่กดอะไรในเกมไม่ได้ ${lobby.members.length > G.max ? 'แล้วผลัดกันลงเล่นรอบถัดไป' : 'รอบหน้าได้เล่นเลย'}</span></p>` : ''}${guide(G, lobby.mode)}</div><div class="row stick"><button class="btn gold big" data-v="1">${late ? 'เข้าไปดูเกม' : 'พร้อมเล่น'}</button></div>`, { cls: 'wide', lock: true });
   if (g !== G.id) return; // เจ้าของห้องเปลี่ยนเกมระหว่างอ่าน หน้าต่างของเกมใหม่ขึ้นแทนแล้ว
   reading = false;
@@ -141,7 +143,7 @@ const setURL = code => { if (codeFromURL() !== code) location.replace(code ? '#r
 
 // ---------- โหมด ----------
 function modeCards(sel, disabled) {
-  return Object.entries(G.modes).map(([k, m]) => `<button class="mode ${G.board ? '' : k}" role="radio" aria-checked="${k === sel}" data-mode-pick="${k}" ${disabled ? 'disabled' : ''}>
+  return Object.entries(G.modes).map(([k, m]) => `<button class="mode ${G.tone ? '' : k}" role="radio" aria-checked="${k === sel}" data-mode-pick="${k}" ${disabled ? 'disabled' : ''}>
     ${fan(m.art)}
     <span class="mode-t"><b>${m.name}</b><span>${m.text}</span><span class="pts">${m.points.map(p => `<span>${p}</span>`).join('')}</span></span></button>`).join('');
 }
@@ -370,7 +372,7 @@ let tipOff = () => {};
 function pointHelp() {
   tipOff();
   const seen = 'rtb.help.' + G.id, n = +local.get(seen) || 0, btn = $(`#${document.body.dataset.screen} .help[data-do=rules]`);
-  if (!btn || n >= 4) return;
+  if (!btn || n >= 4 || (rulesOf(G.id).party && document.body.dataset.screen === 'table')) return; // เกมปริศนา: ป้ายจะทับโจทย์ ชี้ในล็อบบี้พอ
   if ($('#modal').open) { const w = setTimeout(pointHelp, 700); tipOff = () => { clearTimeout(w); tipOff = () => {}; }; return; } // รอหน้าต่างที่เปิดอยู่ปิดก่อน
   local.set(seen, n + 1);
   const el = document.createElement('button'), place = () => { const r = btn.getBoundingClientRect(); el.style.top = r.bottom + 6 + 'px'; el.style.right = Math.max(8, innerWidth - r.right - 26) + 'px'; el.style.setProperty('--tip', Math.max(14, innerWidth - r.left - r.width / 2 - parseFloat(el.style.right) - 9) + 'px'); };
